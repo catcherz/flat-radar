@@ -343,7 +343,19 @@ $('#grid').onchange=e=>change(e.target.closest('article').dataset.url,x=>{
  if(k){x[k]=e.target.value;x[k==='parking'?'manualParking':'manualFurniture']=true}
  else setFit(x,e.target.value)
 })
-document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.hidden=true},true)
+document.addEventListener('error',e=>{
+ const img=e.target
+ if(img.tagName!=='IMG')return
+ if(img.classList.contains('cover')){
+  const x=all.find(r=>r.url===img.closest('article')?.dataset.url)
+  if(x){
+   const next=Number(img.dataset.attempt||0)+1
+   const url=[...x.photos,...x.images][next]
+   if(url){img.dataset.attempt=String(next);img.src=url;return}
+  }
+ }
+ img.hidden=true
+},true)
 $('#grid').onclick=e=>{
  const b=e.target.closest('button,.cover')
  if(!b)return
@@ -443,6 +455,13 @@ $('#close').onclick=()=>$('#importer').close()
 function matching(map,url){
  return map.get(url)||[...map.values()].find(x=>rentalKey(x.url)===rentalKey(url))
 }
+function addMissingPictures(map,put,x){
+ const old=matching(map,x.url)
+ if(!old)return false
+ const images=[...new Set([...(old.images||[]),...(x.images||[])].filter(photoURL))].slice(0,8)
+ if(images.length>(old.images||[]).length)put({...old,images})
+ return true
+}
 function upsert(map,put,x){
  const old=matching(map,x.url)
  if(x.rooms===1&&!old)return
@@ -521,6 +540,7 @@ async function start(){
    else if(!map.has(x.url))put(fresh(extra[x.url]||x,{flag:flags[x.url]}))
    else if(extra[x.url]===x&&x.seen===map.get(x.url).seen&&x.portalPhones?.length)put(fresh(x,map.get(x.url)))
    else if(extra[x.url]===x&&x.seen>map.get(x.url).seen)put(fresh(x,map.get(x.url)))
+   else if(x.images?.length)addMissingPictures(map,put,x)
   }
  })
  if(extension)chrome.storage.onChanged.addListener(async changes=>{
@@ -528,7 +548,7 @@ async function start(){
   if(!rows.length)return
   await localUpdate((map,put)=>rows.forEach(x=>upsert(map,put,x)))
   if(cloud.active&&$('#autoCollect').checked)await cloud.update((map,put)=>{
-   for(const x of rows)if(!matching(map,x.url))upsert(map,put,x)
+   for(const x of rows)if(!addMissingPictures(map,put,x))upsert(map,put,x)
   },true)
  })
  window.addEventListener('focus',()=>{if(!document.querySelector('dialog[open]'))update(()=>{})})
@@ -633,7 +653,7 @@ $('#remote').onclick=async e=>{
  if(e.target.id!=='copyPhotos')return
  e.target.disabled=true
  $('#photoState').textContent='Checking available photos…'
- const links=x.images.length?x.images:(await portalPage(x.url).catch(()=>({images:[]}))).images
+ const links=[...new Set([...x.images,...(await portalPage(x.url).catch(()=>({images:[]}))).images])].slice(0,8)
  const copied=[]
  for(const link of links.filter(photoURL)){
   try{
@@ -643,7 +663,7 @@ $('#remote').onclick=async e=>{
    if(blob.size<=10485760)copied.push(await readPhoto(blob))
   }catch{}
  }
- await change(x.url,r=>{r.images=links;r.photos=[...new Set([...r.photos,...copied])]})
+ await change(x.url,r=>{r.images=[...new Set([...r.images,...links])].slice(0,8);r.photos=[...new Set([...r.photos,...copied])]})
  if(selected===x.url)$('#photoState').textContent=copied.length?'Photos copied or already saved · '+copied.length:'Could not copy photos from this portal. Paste a copied image here or use Add photos.'
 }
 $('#detail').addEventListener('paste',async e=>{

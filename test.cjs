@@ -159,6 +159,20 @@ sub=17;count(before)
 await change(key,x=>x.flag[1]=true);await change(key,x=>x.flag[1]=false)
 await merge([untouched]);count(before-1)
 assert(!isUntouched(all.find(x=>x.url===key)))
+const secondPhoto='https://static.fotocasa.es/images/anuncio/2026/12/08/123/456.jpg?rule=web_948x542_ar'
+assert(photoURL(secondPhoto))
+assert(!photoURL(secondPhoto.replace('static.fotocasa.es','example.org')))
+const elem={getAttribute:k=>k==='data-src'?secondPhoto:null}
+const article={querySelectorAll:s=>s==='a[href]'?[{getAttribute:()=>en.url}]:[elem]}
+assert.deepEqual(resultPhotos({querySelectorAll:()=>[]},{closest:()=>article},en.url),[secondPhoto])
+assert.deepEqual(resultPhotos({querySelectorAll:()=>[]},{closest:()=>article},listings[0].url),[])
+const priorPhotos=fresh(es);priorPhotos.comments.push({text:'Keep notes',time:4})
+const photoMap=new Map([[es.url,priorPhotos]])
+let writes=0
+function photoPut(x){photoMap.set(x.url,x);writes++}
+for(let i=0;i<2;i++)assert(addMissingPictures(photoMap,photoPut,{...en,images:[secondPhoto]}))
+assert.equal(writes,1)
+assert.deepEqual(photoMap.get(es.url),{...priorPhotos,images:[secondPhoto]})
 console.log('PASS')
 })()
 `)

@@ -50,7 +50,7 @@ function parseListings(root,base=''){
       if(!price||price>1100||+rooms[1]<2)break
       const info=classify(t+(foto?' '+u.pathname.split('/').filter(Boolean).at(-3).replaceAll('-',' '):'')),limited=!!info.reasons.length
       const portalPhones=Array.from(box.querySelectorAll('a[href^="tel:"]'),link=>link.getAttribute('href').slice(4).replace(/[ ().-]/g,'')).filter(v=>/^(?:\+34)?[6789]\d{8}$/.test(v))
-      found.set(rentalKey(url),{url,title,...info,images:pictures(box),portalPhones,town,c:localTowns.slice(0,2).indexOf(town),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),limited,tag:limited?'Check rental terms':'',seen:new Date().toLocaleDateString('sv-SE')})
+      found.set(rentalKey(url),{url,title,...info,images:resultPhotos(box,a,url),portalPhones,town,c:localTowns.slice(0,2).indexOf(town),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),limited,tag:limited?'Check rental terms':'',seen:new Date().toLocaleDateString('sv-SE')})
       break
     }
   }
@@ -72,9 +72,26 @@ function photoURL(v){
   const u=new URL(v)
   return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&
     ((/^img\d*\.idealista\.com$/.test(u.hostname)&&/\/id\.pro\.es\.image\./.test(u.pathname))||
-    (u.hostname==='static.fotocasa.es'&&u.pathname.startsWith('/images/ads/')))
+    (u.hostname==='static.fotocasa.es'&&/^\/images\/(ads|anuncio)\//.test(u.pathname)))
  }catch{return false}
 }
 function pictures(box){
- return [...new Set([...box.querySelectorAll('img,meta[property="og:image"]')].flatMap(el=>[el.currentSrc,el.getAttribute('content'),el.getAttribute('src'),el.getAttribute('data-src')]).filter(photoURL))].slice(0,6)
+ const sources=[]
+ for(const el of box.querySelectorAll('img,source[srcset],meta[property="og:image"]')){
+  for(const name of ['src','data-src','data-original','data-lazy-src','content'])sources.push(el.getAttribute(name))
+  sources.push(el.currentSrc)
+  for(const name of ['srcset','data-srcset']){
+   for(const candidate of (el.getAttribute(name)||'').split(','))sources.push(candidate.trim().split(/\s+/)[0])
+  }
+ }
+ return [...new Set(sources.filter(Boolean).map(s=>s.startsWith('//')?'https:'+s:s).filter(photoURL))].slice(0,6)
+}
+function resultPhotos(box,link,url){
+ const direct=pictures(box)
+ if(direct.length)return direct
+ const article=link.closest?.('article')
+ if(!article)return []
+ const ids=new Set([...article.querySelectorAll('a[href]')].map(a=>a.getAttribute('href').match(/(?:inmueble|home\/[^/]+\/[^/]+|vivienda\/[^/]+\/[^/]+)\/(\d+)/)?.[1]).filter(Boolean))
+ if(ids.size!==1||!url.includes('/'+[...ids][0]+'/'))return []
+ return pictures(article)
 }
