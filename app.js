@@ -2,9 +2,9 @@ const $=s=>document.querySelector(s)
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const icon=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>'
 const paths=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M12 21 3 12C-2 5 7 0 12 7 17 0 26 5 21 12Z','M21 11a9 9 0 0 1-12 9l-6 1 1-6A9 9 0 1 1 21 11Z','M3 6h18v4H3zM5 10v11h14V10M10 14h4']
-const labels=['Active','Saved','Contacted','Archive','Messaged','Called','Suitable','Not suitable','Unreviewed','To validate','Budget & beds']
+const labels=['Active','Saved','Contacted','Archive','Messaged','Called','Suitable','Not suitable','Unreviewed','To validate','Budget review','Previous 1-bed']
 paths.push(paths[2],'M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4Q5 22 3 4Z','M4 12l5 5L20 6','M6 6l12 12M18 6 6 18','M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 7v5l3 2')
-paths.push(paths[8],paths[8])
+paths.push(paths[8],paths[8],paths[3])
 const fields={parking:{'':'Unknown',yes:'Available',included:'Included',extra:'Extra cost',no:'No parking'},furniture:{'':'Unknown',yes:'Furnished',partial:'Partly furnished',no:'Unfurnished'}}
 function options(key,current,filter=false){
  const name=key==='parking'?'Parking':'Furniture'
@@ -15,7 +15,7 @@ const cities=['Oviedo','Gijón']
 const sites=['Idealista','Fotocasa']
 const source=x=>sites[+x.url.includes('fotocasa.es/')]
 const extension=!!globalThis.chrome?.storage?.local
-const links=['oviedo','gijon'].map((c,i)=>'<div class="row"><b>'+cities[i]+'</b></div><div class="row"><a target="_blank" rel="noreferrer" href="https://www.idealista.com/alquiler-viviendas/'+c+'-asturias/">Idealista ↗</a><a target="_blank" rel="noreferrer" href="https://www.fotocasa.es/es/alquiler/viviendas/'+c+'/todas-las-zonas/l">Fotocasa ↗</a></div>').join('')
+const links=['oviedo','gijon'].map((c,i)=>'<div class="row"><b>'+cities[i]+'</b></div><div class="row"><a target="_blank" rel="noreferrer" href="https://www.idealista.com/alquiler-viviendas/'+c+'-asturias/con-precio-hasta_1100,de-dos-dormitorios,de-tres-dormitorios,de-cuatro-cinco-habitaciones-o-mas/">Idealista ↗</a><a target="_blank" rel="noreferrer" href="https://www.fotocasa.es/es/alquiler/viviendas/'+c+'/todas-las-zonas/l?minRooms=2&amp;maxPrice=1100">Fotocasa ↗</a></div>').join('')
 $('#links').innerHTML=$('#searches').innerHTML=links
 $('#price').innerHTML='<option value="1100">Any rent</option>'+[1050,1000,950,900,850,800,750,700,650,600].map(p=>'<option value="'+p+'">Up to €'+p+'</option>').join('')
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -89,9 +89,11 @@ window.addEventListener('unhandledrejection',e=>fail(e.reason))
 function outside(x){
  return [x.rooms===1?'1 bedroom':'',x.price>1000?'€'+(x.price-1000)+' over budget':''].filter(Boolean).join(' · ')
 }
-function needsReview(x){return !x.fit&&!!outside(x)}
+function needsReview(x){return x.rooms!==1&&!x.fit&&x.price>1000}
 function matches(x,i){
  const f=x.flag
+ if(i===11)return x.rooms===1
+ if(x.rooms===1)return false
  if(i===3)return !!f[3]
  if(f[3])return false
  if(i===2)return f[2]||f[4]||f[5]
@@ -103,10 +105,10 @@ function matches(x,i){
 }
 function render(){
  $('#scopeHint').hidden=tab!==10
- $('nav').innerHTML=[0,10,9,7,6,1,2,4,5,8,3].map(i=>'<button data-tab="'+i+'" class="'+(tab===i?'active':'')+'">'+icon(paths[i])+labels[i]+'<span>'+all.filter(x=>matches(x,i)).length+'</span></button>').join('')
+ $('nav').innerHTML=[0,10,9,7,6,1,2,4,5,8,3,11].filter(i=>i!==11||all.some(x=>x.rooms===1)).map(i=>'<button data-tab="'+i+'" class="'+(tab===i?'active':'')+'">'+icon(paths[i])+labels[i]+'<span>'+all.filter(x=>matches(x,i)).length+'</span></button>').join('')
  const latest=all.map(x=>x.seen).sort().pop()
  $('#date').textContent='Last import · '+latest.split('-').reverse().join('.')+(cloud.active?' · Shared workspace':' · Local database')+(extension?' · Chrome':'')
- const rows=all.filter(x=>matches(x,tab)&&Object.keys(fields).every(k=>!$('#'+k).value||$('#'+k).value===(x[k]||'unknown'))&&($('#city').value===''||x.c===+$('#city').value)&&(x.rooms>=+$('#rooms').value||(!x.rooms&&+$('#rooms').value<=2))&&x.price<=+$('#price').value&&(!$('#source').value||source(x)===$('#source').value)&&(!$('#limit').checked||!x.limited)&&norm([x.title,x.zone,cities[x.c],...x.phones,...x.comments.map(n=>n.text)].join(' ')).includes(norm($('#q').value.trim())))
+ const rows=all.filter(x=>matches(x,tab)&&Object.keys(fields).every(k=>!$('#'+k).value||$('#'+k).value===(x[k]||'unknown'))&&($('#city').value===''||x.c===+$('#city').value)&&(tab===11||x.rooms>=+$('#rooms').value||(!x.rooms&&+$('#rooms').value<=2))&&x.price<=+$('#price').value&&(!$('#source').value||source(x)===$('#source').value)&&(!$('#limit').checked||!x.limited)&&norm([x.title,x.zone,cities[x.c],...x.phones,...x.comments.map(n=>n.text)].join(' ')).includes(norm($('#q').value.trim())))
  rows.sort([(a,b)=>b.seen.localeCompare(a.seen)||listings.findIndex(v=>v.url===a.url)-listings.findIndex(v=>v.url===b.url),(a,b)=>a.price-b.price,(a,b)=>b.area-a.area][$('#sort').selectedIndex])
  $('#count').textContent=rows.length+' '+(rows.length===1?'rental':'rentals')
  $('#grid').innerHTML=rows.map(x=>{
@@ -130,7 +132,7 @@ function render(){
  }).join('')||'<div class="empty">No matching rentals. Try another filter or list.</div>'
 }
 $('nav').onclick=e=>{let b=e.target.closest('button');if(b){tab=+b.dataset.tab
- if(tab===10){$('#price').value='1100';$('#rooms').value='1'}
+ if(tab===10){$('#price').value='1100';$('#rooms').value='2'}
  render()}}
 $('#grid').onchange=e=>change(e.target.closest('article').dataset.url,x=>{
  const k=e.target.dataset.field
@@ -225,6 +227,7 @@ function matching(map,url){
 }
 function upsert(map,put,x){
  const old=matching(map,x.url)
+ if(x.rooms===1&&!old)return
  put(fresh(old?{...x,url:old.url}:x,old))
 }
 function merge(rows){
@@ -236,7 +239,7 @@ $('#importer textarea').onpaste=async e=>{
  t.innerHTML=e.clipboardData.getData('text/html')
  const rows=parseListings(t.content)
  await merge(rows)
- $('#importer [role=status]').textContent=rows.length?'Added or updated '+rows.length+' rentals. Budget & beds: '+all.filter(x=>matches(x,10)).length+'.':'No matches. Copy formatted results including links, rent and bedrooms.'
+ $('#importer [role=status]').textContent=rows.length?'Added or updated '+rows.length+' rentals. Budget review: '+all.filter(x=>matches(x,10)).length+'.':'No matches. Copy formatted results including links, rent and bedrooms.'
 }
 $('#backup').onclick=()=>{
  const link=document.createElement('a')
@@ -286,6 +289,7 @@ async function start(){
  await update((map,put)=>{
   for(const x of map.values())if(!x.reasons||!x.images)put(enrich({...x,reviewed:x.reviewed??!!x.fit}))
   for(const x of [...listings,...Object.values(extra)]){
+   if(x.rooms===1&&!matching(map,x.url))continue
    if(!map.has(x.url)&&matching(map,x.url))upsert(map,put,x)
    else if(!map.has(x.url))put(fresh(extra[x.url]||x,{flag:flags[x.url]}))
    else if(extra[x.url]===x&&x.seen===map.get(x.url).seen&&x.portalPhones?.length)put(fresh(x,map.get(x.url)))
@@ -293,7 +297,7 @@ async function start(){
   }
  })
  if(extension)chrome.storage.onChanged.addListener(async changes=>{
-  const rows=Object.values(changes).map(c=>c.newValue).filter(x=>x&&validURL(x.url))
+  const rows=Object.values(changes).map(c=>c.newValue).filter(x=>x&&x.rooms>=2&&validURL(x.url))
   if(!rows.length)return
   await localUpdate((map,put)=>rows.forEach(x=>upsert(map,put,x)))
   if(cloud.active&&$('#autoCollect').checked)await cloud.update((map,put)=>{
@@ -334,6 +338,7 @@ function openLink(x){
  $('#street').value=x?.title||''
  $('#town').value=cities[x?.c]?x.c:''
  $('#cost').value=x?.price||''
+ $('#beds').min=x?.rooms===1?'1':'2'
  $('#beds').value=x?.rooms||''
  $('#size').value=x?.area||''
  $('#terms').value=x?.terms||''
@@ -348,6 +353,7 @@ $('#linkForm').onsubmit=async e=>{
  e.preventDefault()
  const status=$('#linkForm [role=status]')
  try{
+  if(+$('#beds').value===1&&!$('#address').readOnly)throw Error('Choose at least two bedrooms.')
   const url=canonical($('#address').value.trim())
   const prior=all.find(x=>rentalKey(x.url)===rentalKey(url))
   if(prior&&!$('#address').readOnly){
@@ -369,6 +375,7 @@ $('#linkForm').onsubmit=async e=>{
   if(!row.furniture)delete row.furniture
   await merge([row])
   $('#linkDialog').close()
+  if(prior&&prior.rooms===1&&row.rooms!==1){tab=0;render()}
   if(!prior){
    selected=url
    const x=record()

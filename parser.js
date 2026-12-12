@@ -31,7 +31,7 @@ function parseListings(root,base=''){
       if(prices.length>1||/\bventa\b/i.test(title))break
       const price=Number((prices[0][1]||prices[0][2]).replace(/[.,]/g,''))
       const city=(u.pathname+' '+title+' '+t).match(/\b(oviedo|gij[oó]n)\b/i)
-      if(!city||!price||price>1100||+rooms[1]<1)break
+      if(!city||!price||price>1100||+rooms[1]<2)break
       const info=classify(t+(foto?' '+u.pathname.split('/').filter(Boolean).at(-3).replaceAll('-',' '):'')),limited=!!info.reasons.length
       const portalPhones=Array.from(box.querySelectorAll('a[href^="tel:"]'),link=>link.getAttribute('href').slice(4).replace(/[ ().-]/g,'')).filter(v=>/^(?:\+34)?[6789]\d{8}$/.test(v))
       found.set(rentalKey(url),{url,title,...info,images:pictures(box),portalPhones,c:+(!/^oviedo$/i.test(city[1])),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),limited,tag:limited?'Check rental terms':'',seen:new Date().toLocaleDateString('sv-SE')})
