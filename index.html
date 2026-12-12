@@ -141,6 +141,16 @@ article:has(.facts .new){border-color:#bcd8ad}
 .waiting,.talk{padding:9px 12px;color:#805013;background:#fff3dc;border-radius:10px;font-size:14px}
 .talk{color:#12654f;background:#e2f5ee}
 @media(max-width:760px){aside nav{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}aside nav button{min-width:0;width:100%;padding:7px 0;flex-direction:column;justify-content:center;gap:4px;font-size:11px}aside nav span{display:none}#quickTabs{gap:5px}#quickTabs button{font-size:12px;padding:7px 9px}}
+.mobileTools{display:none}
+@media(max-width:760px){
+ .mobileTools{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+ .mobileTools button{font-size:13px;padding:8px 10px}
+ .mobileTools button[aria-expanded=true]{background:#e5f4ed;color:var(--g)}
+ #mobileCount{margin-left:auto;font-size:13px}
+ #filters:not(.expanded),#areaBar:not(.expanded),.usage,.hero,#count{display:none}
+ #quickTabs button{flex:auto}
+ #grid{gap:12px}
+}
 </style>
 <aside>
 <div class="brand"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H3Z"/><circle cx="12" cy="14" r="4"/><path d="m12 14 5-5"/></svg>Flat Radar</div>
@@ -150,7 +160,7 @@ article:has(.facts .new){border-color:#bcd8ad}
 <main>
 <header><div><h1>Rentals in Asturias</h1><p id="date"></p></div><div class="row"><button id="add">Import</button><button class="primary" id="addLink">＋ Add link</button></div></header>
 <div class="cloudbar"><span id="syncState" role="status">Local only</span><button id="login" disabled>Sign in to sync</button><button id="syncNow" hidden>Sync now</button><button id="move" hidden>Import local data</button><button id="logout" hidden>Sign out</button></div>
-<div class="row spread" id="areaBar"><a href="https://www.fotocasa.es/en/rental/homes/asturias-province/all-zones/l?sortType=publicationDate&amp;minRooms=2&amp;maxPrice=1100" target="_blank" rel="noreferrer" class="go">Fotocasa · Most recent ↗</a><a hidden id="areaSearch" class="go" rel="noreferrer" target="_blank">Search Idealista ↗</a><a href="https://www.fotocasa.es/en/rental/homes/oviedo/all-zones/m?maxPrice=1100&amp;minRooms=2" target="_blank" rel="noreferrer">Oviedo map ↗</a><a href="https://www.fotocasa.es/en/rental/homes/gijon/all-zones/m?maxPrice=1100&amp;minRooms=2" target="_blank" rel="noreferrer">Gijón map ↗</a></div>
+<div id="quickTabs"></div><div class="mobileTools"><button aria-expanded="false" aria-controls="areaBar" id="mapsToggle">Search maps</button><button aria-expanded="false" aria-controls="filters" id="filtersToggle">Filters & sort</button><b id="mobileCount"></b></div><div class="row spread" id="areaBar"><a href="https://www.fotocasa.es/en/rental/homes/asturias-province/all-zones/l?sortType=publicationDate&amp;minRooms=2&amp;maxPrice=1100" target="_blank" rel="noreferrer" class="go">Fotocasa · Most recent ↗</a><a hidden id="areaSearch" class="go" rel="noreferrer" target="_blank">Search Idealista ↗</a><a href="https://www.fotocasa.es/en/rental/homes/oviedo/all-zones/m?maxPrice=1100&amp;minRooms=2" target="_blank" rel="noreferrer">Oviedo map ↗</a><a href="https://www.fotocasa.es/en/rental/homes/gijon/all-zones/m?maxPrice=1100&amp;minRooms=2" target="_blank" rel="noreferrer">Gijón map ↗</a></div>
 <div id="autoBox" hidden><label><input type="checkbox" id="autoCollect"> Share new listings from open searches automatically</label><p>Keep this signed-in extension tab open. Both members will see matching rentals as you browse. Closed searches are not monitored.</p></div>
 <section class="hero">
 <svg viewBox="0 0 400 112" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
@@ -164,7 +174,7 @@ article:has(.facts .new){border-color:#bcd8ad}
 <path fill="#195e54" d="M213 59h2v10h-2M327 112l12-64 12 64M351 112l10-45 10 45M125 112l9-38 9 38"/>
 </svg>
 <strong>Asturias</strong><p>2+ bedrooms · Up to €1,000 per month</p></section>
-<div id="quickTabs"></div><div class="tools">
+<div id="filters"><div class="tools">
 <input type="search" id="q" aria-label="Search" placeholder="Search rentals & notes">
 <select id="city" aria-label="City"><option value="">All cities</option><option value="0">Oviedo</option><option value="1">Gijón</option></select>
 <select aria-label="Activity and suitability" id="statusFilter"><option value="">All statuses</option><option value="1">Saved</option><option value="4">Messaged</option><option value="5">Called</option><option value="2">Contacted</option><option value="6">Suitable</option><option value="8">Unreviewed</option></select>
@@ -174,7 +184,7 @@ article:has(.facts .new){border-color:#bcd8ad}
 </div>
 <div class="row spread"><b id="count"></b><label><input id="limit" type="checkbox"> Hide seasonal and student rentals</label>
 <select id="sort" aria-label="Sort by"><option>Newest first</option><option>Lowest rent</option><option>Largest area</option></select></div>
-<p style="margin-top:12px;font-size:13px">Use <b>Update</b> for messages and <b>Log call</b> for each call attempt.</p><div id="scopeHint" hidden><b>Budget review</b>2+ bedrooms · €1,001–€1,100 per month. Choose Suitable to move a rental to Active or Not suitable to decline it.</div><div id="notice" role="alert"></div><div id="grid"></div>
+</div><p class="usage" style="margin-top:12px;font-size:13px">Use <b>Update</b> for messages and <b>Log call</b> for each call attempt.</p><div id="scopeHint" hidden><b>Budget review</b>2+ bedrooms · €1,001–€1,100 per month. Choose Suitable to move a rental to Active or Not suitable to decline it.</div><div id="notice" role="alert"></div><div id="grid"></div>
 <p style="margin-top:20px">Check availability and rental terms on the original listing. Sign in to share listings, comments, photos and decisions with the other member.</p>
 <div class="row backup"><button id="backup">Export backup</button><button id="restore">Import backup</button><input id="file" type="file" accept=".json" hidden></div></main>
 <dialog id="auth"><div class="row spread"><h2>Shared rentals</h2><button id="cancelAuth" aria-label="Close">✕</button></div>
@@ -222,5 +232,5 @@ article:has(.facts .new){border-color:#bcd8ad}
 <p>Open Fotocasa · Most recent, your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
 <div id="searches"></div><p>Import rentals from your search area, up to €1,100 with at least two bedrooms. Rents above €1,000 go to Budget review for review. Matching links keep your notes.</p>
 <textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
-<script src="listings.js?v=6.0.0"></script><script src="parser.js?v=6.0.0"></script><script src="cloud.js?v=6.0.0"></script><script src="app.js?v=6.0.0"></script>
+<script src="listings.js?v=6.0.1"></script><script src="parser.js?v=6.0.1"></script><script src="cloud.js?v=6.0.1"></script><script src="app.js?v=6.0.1"></script>
 </html>

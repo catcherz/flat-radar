@@ -328,7 +328,13 @@ function render(){
  function block(name,items){
   return items.length?'<h2 class="divider">'+name+' <span>'+items.length+'</span></h2>'+items.map(card).join(''):''
  }
+ $('#mobileCount').textContent=$('#count').textContent
+ const filters=['q','city','statusFilter','parking','furniture','source'].filter(k=>$('#'+k).value).length+Number(!!$('#limit').checked)+Number(+$('#rooms').value>2)+Number(+$('#price').value<1100)+Number($('#sort').selectedIndex>0)
+ $('#filtersToggle').textContent='Filters & sort'+(filters?' · '+filters:'')
  $('#grid').innerHTML=(tab===0&&!sub?block('New',rows.filter(isUntouched))+block('In progress',rows.filter(x=>!isUntouched(x))):rows.map(card).join(''))||'<div class="empty">'+(sub===17&&!base.some(isUntouched)?'No new rentals match these filters.':'No matching rentals. Try another filter or list.')+'</div>'
+}
+for(const [control,panel] of [['#mapsToggle','#areaBar'],['#filtersToggle','#filters']]){
+ $(control).onclick=()=>$(control).setAttribute('aria-expanded',String($(panel).classList.toggle('expanded')))
 }
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)navigate(+b.dataset.tab)}
 $('#quickTabs').onclick=e=>{const b=e.target.closest('button');if(b){sub=+b.dataset.sub;render()}}
