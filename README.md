@@ -12,13 +12,13 @@ Messaged and Called are independent tracking buttons. Details stores dated comme
 
 ## Personal data and sync
 
-Sign in with your existing Job Radar email and password on each device. Use the same account everywhere. Each provisioned account has a separate private collection. The session is scoped to the current tab. Sign out on shared devices.
+Sign in with your existing Job Radar email and password on each device. The two authorised accounts share one collection. Both can read and edit comments, contact details, photos and statuses. The session is scoped to the current tab. Sign out on shared devices.
 
-Before signing in, use Export backup if you want to keep a private JSON copy. After signing in on the device with your changes, choose Import local data once. Review the confirmation before replacing matching cloud records. A backup can also be imported directly into the current workspace. Files contain personal information.
+Before signing in, use Export backup if you want to keep a private JSON copy. After signing in on the device with your changes, choose Import local data once. Local and backup imports merge comments, photos and numbers. Existing shared decisions take priority. A backup can also be imported directly into the current workspace. Files contain personal information.
 
-Changes save to Supabase while signed in. Sync now refreshes from the server. Automatic checks run every 30 seconds with the page visible and dialogs closed. When two devices save concurrently, a stale write is refused. Reapply the last edit after reviewing the updated collection. A failed save does not queue changes offline. The local browser database stays separate. Extension search results are stored locally and can be imported from the extension dashboard.
+Changes save to Supabase while signed in. Sync now refreshes from the server. Automatic checks run every 15 seconds while visible, including the rental details screen. When two devices save concurrently, a stale write is refused. Reapply the last edit after reviewing the updated collection. A failed save does not queue changes offline. The local browser database stays separate. Extension search results are stored locally and can be imported from the extension dashboard.
 
-The site uses a publishable key. Database access is restricted by authenticated owner policies on flat_radar and flat_photos. Keep privileged keys out of this project. A private photo is stored separately from rental metadata. Removing its last reference deletes the saved copy. Portal previews still link to their original source.
+The site uses a publishable key. Database access is restricted by membership policies on flat_radar and flat_photos through flat_members. Keep privileged keys out of this project. A shared photo is stored separately from rental metadata. Removing its last reference deletes the saved copy. Portal previews still link to their original source.
 
 ## Optional Chrome extension
 

@@ -55,7 +55,7 @@ async function readPhotoById(id){
 }
 async function getWorkspace(full){
  const rows=await request('/rest/v1/flat_radar?select=revision'+(full?',rentals':''))
- if(rows.length!==1)throw Error('This account has no private Flat Radar workspace.')
+ if(rows.length!==1)throw Error('This account has no shared Flat Radar workspace.')
  return rows[0]
 }
 async function decode(data){
@@ -74,7 +74,7 @@ function draw(){
  if($('#detail').open&&record())detail()
  $('#notice').textContent=''
  $('#feedback').textContent=''
- status((rev?'Synced':'Cloud ready')+' · '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+(rev?'':' · Import local data to bring over your changes'))
+ status((rev?'Shared · Synced':'Shared workspace ready')+' · '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+(rev?'':' · Import local data to bring over your changes'))
 }
 async function pull(force=false){
  await refresh()
@@ -86,7 +86,7 @@ async function pull(force=false){
  for(const [id,value] of picturesById)if(!keep.has(id)){picturesById.delete(id);idsByData.delete(value)}
  draw()
 }
-async function write(fn){
+async function write(fn,retry=false){
  await refresh()
  const map=new Map(structuredClone(all).map(x=>[x.url,x]))
  let dirty=false
@@ -102,7 +102,8 @@ async function write(fn){
  const result=await request('/rest/v1/flat_radar?revision=eq.'+rev+'&select=revision','PATCH',{revision:rev+1,rentals},'return=representation')
  if(!result.length){
   await pull(true)
-  throw Error('Another device saved changes. The latest version is open. Please repeat your last edit.')
+  if(retry)return write(fn,false)
+  throw Error('The shared collection changed. The latest version is open. Please repeat your last edit.')
  }
  rev=result[0].revision
  const keep=new Set(rentals.flatMap(x=>x.photos))
@@ -125,7 +126,7 @@ function forget(){
  try{sessionStorage.removeItem(sessionKey)}catch{}
 }
 async function connect(){
- status('Opening private workspace…')
+ status('Opening shared workspace…')
  $('#login').disabled=true
  const previous=all
  try{
@@ -148,11 +149,11 @@ async function importLocal(){
  const pristine=new Map(listings.map(x=>[x.url,JSON.stringify(fresh(x))]))
  const changed=local.filter(x=>JSON.stringify(x)!==pristine.get(x.url))
  if(!changed.length){status('No local changes to import.');return}
- if(!confirm('Upload '+changed.length+' local rentals with notes, contact details and photos to this account? This replaces matching cloud records. Other rentals stay unchanged.'))return
- await write((map,put)=>changed.forEach(put))
+ if(!confirm('Upload '+changed.length+' local rentals with comments, phone numbers and photos? Both members will see them. Existing shared decisions take priority.'))return
+ await write((map,put)=>changed.forEach(x=>put(mergeShared(map.get(x.url),x))))
 }
 function poll(){
- if(connected&&!pending&&!document.hidden&&!document.querySelector('dialog[open]'))run(()=>pull()).catch(()=>{})
+ if(connected&&!pending&&!document.hidden&&!document.querySelector('dialog[open]:not(#detail)'))run(()=>pull()).catch(()=>{})
 }
 async function init(){
  controls()
@@ -184,7 +185,7 @@ async function init(){
  }
  window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=''}})
  document.addEventListener('visibilitychange',poll)
- setInterval(poll,30000)
+ setInterval(poll,15000)
  try{
   const saved=sessionStorage.getItem(sessionKey)
   if(saved){
@@ -194,5 +195,5 @@ async function init(){
   }
  }catch(e){forget();controls();status('Local only · '+e.message,true)}
 }
-return {init,get active(){return connected},update:fn=>run(()=>write(fn))}
+return {init,get active(){return connected},update:(fn,retry=false)=>run(()=>write(fn,retry))}
 })()

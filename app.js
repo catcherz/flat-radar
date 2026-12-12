@@ -96,7 +96,7 @@ function matches(x,i){
 function render(){
  $('nav').innerHTML=[0,9,7,6,1,2,4,5,8,3].map(i=>'<button data-tab="'+i+'" class="'+(tab===i?'active':'')+'">'+icon(paths[i])+labels[i]+'<span>'+all.filter(x=>matches(x,i)).length+'</span></button>').join('')
  const latest=all.map(x=>x.seen).sort().pop()
- $('#date').textContent='Last import · '+latest.split('-').reverse().join('.')+(cloud.active?' · Private cloud':' · Local database')+(extension?' · Chrome':'')
+ $('#date').textContent='Last import · '+latest.split('-').reverse().join('.')+(cloud.active?' · Shared workspace':' · Local database')+(extension?' · Chrome':'')
  const rows=all.filter(x=>matches(x,tab)&&Object.keys(fields).every(k=>!$('#'+k).value||$('#'+k).value===(x[k]||'unknown'))&&($('#city').value===''||x.c===+$('#city').value)&&(x.rooms>=+$('#rooms').value||(!x.rooms&&$('#rooms').value==='2'))&&x.price<=+$('#price').value&&(!$('#source').value||source(x)===$('#source').value)&&(!$('#limit').checked||!x.limited)&&norm([x.title,x.zone,cities[x.c],...x.phones,...x.comments.map(n=>n.text)].join(' ')).includes(norm($('#q').value.trim())))
  rows.sort([(a,b)=>b.seen.localeCompare(a.seen)||listings.findIndex(v=>v.url===a.url)-listings.findIndex(v=>v.url===b.url),(a,b)=>a.price-b.price,(a,b)=>b.area-a.area][$('#sort').selectedIndex])
  $('#count').textContent=rows.length+' '+(rows.length===1?'rental':'rentals')
@@ -153,7 +153,13 @@ $('#commentForm').onsubmit=async e=>{
  e.preventDefault()
  const text=$('#comment').value.trim(),url=selected
  if(!text)return
- await change(url,x=>x.comments.push({text,time:Date.now()}))
+ const comment={text,time:Date.now()}
+ if(cloud.active)await cloud.update((map,put)=>{
+  const x=map.get(url)
+  if(!x.comments.some(n=>n.time===comment.time&&n.text===text))x.comments.push(comment)
+  put(x)
+ },true)
+ else await change(url,x=>x.comments.push(comment))
  if(url===selected&&$('#comment').value.trim()===text)$('#comment').value=''
 }
 $('#history').onclick=e=>{
@@ -225,12 +231,30 @@ function validateBackup(data){
  }
  return data.rows.map(x=>enrich({...x,reviewed:x.reviewed??!!x.fit}))
 }
+function mergeShared(current,incoming){
+ if(!current)return incoming
+ const x=structuredClone(current)
+ const notes=new Map([...x.comments,...incoming.comments].map(n=>[JSON.stringify([n.time,n.text]),n]))
+ x.comments=[...notes.values()].sort((a,b)=>a.time-b.time)
+ for(const k of ['photos','phones','images'])x[k]=[...new Set([...x[k],...(incoming[k]||[])])]
+ x.phones=x.phones.filter(p=>!x.ignored.includes(p))
+ for(const k of [1,2,3,4,5])if(x.flag[k]===undefined&&incoming.flag[k])x.flag[k]=true
+ if(!x.reviewed&&incoming.reviewed){x.reviewed=true;x.fit=incoming.fit}
+ for(const [k,manual] of [['parking','manualParking'],['furniture','manualFurniture']]){
+  if(!x[manual]&&incoming[manual]){x[k]=incoming[k];x[manual]=true}
+ }
+ return x
+}
 $('#restore').onclick=()=>$('#file').click()
 $('#file').onchange=async e=>{
  const file=e.target.files[0]
  if(!file)return
  e.target.value=''
  const rows=validateBackup(JSON.parse(await file.text()))
+ if(cloud.active){
+  if(confirm('Merge '+rows.length+' rentals into the shared collection? Both members will see the imported data. Existing shared decisions take priority.'))await update((map,put)=>rows.forEach(x=>put(mergeShared(map.get(x.url),x))))
+  return
+ }
  if(confirm('Restore '+rows.length+' rentals? Matching records, including comments and photos, will be replaced. Other rentals will stay.'))await update((map,put)=>rows.forEach(put))
 }
 async function start(){
