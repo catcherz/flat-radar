@@ -154,8 +154,14 @@ async function importLocal(){
   q.onsuccess=()=>resolve(q.result)
   q.onerror=()=>reject(q.error)
  })
- const pristine=new Map(listings.map(x=>[x.url,JSON.stringify(fresh(x),(k,v)=>['firstSeen','prices'].includes(k)?undefined:v)]))
- const changed=local.filter(x=>x.rooms!==1&&JSON.stringify(x,(k,v)=>['firstSeen','prices'].includes(k)?undefined:v)!==pristine.get(x.url))
+ const compare=x=>JSON.stringify(x,(k,v)=>{
+  if(['firstSeen','prices'].includes(k))return undefined
+  if(k==='activity'&&!v.length)return undefined
+  if(['callback','viewing','declined','todo','legacyCall'].includes(k)&&!v)return undefined
+  return v
+ })
+ const pristine=new Map(listings.map(x=>[x.url,compare(fresh(x))]))
+ const changed=local.filter(x=>x.rooms!==1&&compare(x)!==pristine.get(x.url))
  if(!changed.length){status('No local changes to import.');return}
  if(!confirm('Upload '+changed.length+' local rentals with comments, phone numbers and photos? Both members will see them. Existing shared decisions take priority.'))return
  await write((map,put)=>changed.forEach(x=>put(mergeShared(matching(map,x.url),x))))

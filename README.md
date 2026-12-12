@@ -12,7 +12,12 @@ In the signed-in extension dashboard, enable Share new listings from open search
 
 MIR, student and temporary rentals are flagged as Not suitable. Open To validate, check the listing, then confirm or reverse the result. Manual decisions and parking and furnishing selections persist on reimport. Screening is heuristic. Unknown details need verification.
 
-Messaged and Called are independent tracking buttons. Details stores dated comments, phone numbers and photos. Copy portal photos tries to save images to the local database. Access depends on the portal. Paste an image or upload JPEG, PNG or WebP if direct access fails. Remote previews contact the original image host.
+## Calls and viewings
+
+Need to call puts a rental in the shared call list. Messaged is independent. Use Log call for each attempt. No answer and Call back keep the rental in the call list, with an optional callback date. Spoke clears the task. They declined is separate from rejecting a rental yourself. Use Reopen to reconsider.
+
+Viewing booked records a call and a viewing. The calendar button can schedule a viewing without a call, reschedule it, mark it complete or cancel it. Times use mainland Spain local time. No reminders are sent. Details shows the contact history and the suitability control. Previously marked calls count as one earlier call with no invented timestamp.
+ Details stores dated comments, phone numbers and photos. Copy portal photos tries to save images to the local database. Access depends on the portal. Paste an image or upload JPEG, PNG or WebP if direct access fails. Remote previews contact the original image host.
 
 ## Personal data and sync
 

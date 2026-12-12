@@ -78,6 +78,55 @@ footer{margin-top:0}footer button,footer .go{font-size:13px;padding:8px}
 #scopeHint{margin-top:12px;background:#fff3dc;color:#75490e;border-radius:10px;padding:12px}
 #scopeHint b{display:block}
 header>.row{flex-wrap:wrap}
+article{gap:12px;padding:18px 20px;box-shadow:0 2px 6px #163a3210}
+article h2{font-size:19px;line-height:1.32}
+.cardhead,.cardhead>div,.decide,.outcome,.next,footer button{display:flex;align-items:center;gap:7px}
+.cardhead{justify-content:space-between;flex-wrap:wrap}
+.cardhead button{min-height:34px;padding:6px;border-color:transparent;color:#587071}
+.cardhead button.active{color:var(--g);border-color:#b3dfcf}
+.cardhead button.active svg{fill:#b3dfcf}
+article .amenities{display:flex;gap:8px;flex-wrap:wrap}
+article .amenities label{display:flex;align-items:center;gap:3px;border-radius:8px;background:#f4f7f6;padding-left:9px;min-width:0}
+article .amenities select{font-size:13px;font-weight:600;background:transparent;border:0;min-height:34px;padding:4px;width:auto;max-width:145px}
+.next{align-items:stretch;flex-direction:column;margin-top:auto}
+.decide{flex-wrap:wrap}
+.decide button{display:flex;align-items:center;justify-content:center;gap:5px;flex:1;padding:9px;font-size:14px;min-height:42px}
+.decide button:first-child{flex:1.35;white-space:nowrap;color:var(--g);border-color:#b8d8ce;background:#f1faf6}
+.decide button.queued{background:#ffefd0;color:#804b0d;border-color:#edcf97}
+.decide button.decline{color:#a03933;border-color:#efd6d2;flex:.75}
+.decline:hover{background:#fff1ee}
+.outcome{flex-wrap:wrap;color:#805013;font-size:13px;gap:5px}
+.callInfo,.slot{font-size:13px;padding:6px 9px;min-height:32px;text-align:left;border:none;background:#fff3dc;color:#75490e}
+.slot{background:#e8f0fd;color:#295590}
+.bad{color:#9e3f2a}
+article footer{padding-top:11px;gap:5px;justify-content:flex-start}
+article footer button{font-size:13px;min-height:36px;padding:8px;gap:5px}
+article footer .openLink{margin-left:auto;font-size:14px;font-weight:650;padding:7px 0}
+#eventDialog{width:440px;max-width:94vw;max-height:92dvh}
+#eventDialog label,#fitWrap{display:block;font-weight:600;margin:14px 0 5px}
+#eventDialog select,#eventDialog input,#eventDialog textarea,#fitDetail{display:block;width:100%;margin-top:5px;min-width:0;font:inherit;font-weight:400}
+#eventHelp{font-size:13px}
+#eventError{color:#9e3f2a}
+#eventDialog p,#activity p{overflow-wrap:anywhere;white-space:pre-wrap}
+#eventProperty{margin:8px 0}
+#saveEvent{width:100%;margin-top:12px}
+#activity section{background:#f3f7f6;padding:10px 12px;border-radius:10px;margin-bottom:6px;font-size:14px}
+#activity section p{margin:4px 0}
+#activity .row{flex-wrap:wrap}
+#activity small{font-size:12px}
+nav button{min-height:37px;padding:7px 9px}
+@media(max-width:500px){
+article{padding:14px;gap:10px}
+article h2{font-size:18px}
+.decide{gap:5px}
+.decide button{font-size:13px;padding:7px 5px}
+article footer button{padding:7px;font-size:12px;min-height:40px}
+article footer .openLink{font-size:13px}
+article footer svg,.decide svg{width:16px;height:16px}
+article .amenities label{font-size:11px;padding-left:5px;gap:0}
+article .amenities select{font-size:12px;max-width:106px}
+#eventDialog{padding:17px}
+}
 </style>
 <aside>
 <div class="brand"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H3Z"/><circle cx="12" cy="14" r="4"/><path d="m12 14 5-5"/></svg>Flat Radar</div>
@@ -110,7 +159,7 @@ header>.row{flex-wrap:wrap}
 </div>
 <div class="row spread"><b id="count"></b><label><input id="limit" type="checkbox"> Hide seasonal and student rentals</label>
 <select id="sort" aria-label="Sort by"><option>Newest first</option><option>Lowest rent</option><option>Largest area</option></select></div>
-<p style="margin-top:12px;font-size:13px">Open <b>Details</b> to add comments, phone numbers and photos. The count shows saved comments.</p><div id="scopeHint" hidden><b>Budget review</b>2+ bedrooms · €1,001–€1,100 per month. Choose Suitable to move a rental to Active or Not suitable to decline it.</div><div id="notice" role="alert"></div><div id="grid"></div>
+<p style="margin-top:12px;font-size:13px">Use <b>Log call</b> for each attempt. The calendar schedules a viewing without logging a call.</p><div id="scopeHint" hidden><b>Budget review</b>2+ bedrooms · €1,001–€1,100 per month. Choose Suitable to move a rental to Active or Not suitable to decline it.</div><div id="notice" role="alert"></div><div id="grid"></div>
 <p style="margin-top:20px">Check availability and rental terms on the original listing. Sign in to share listings, comments, photos and decisions with the other member.</p>
 <div class="row backup"><button id="backup">Export backup</button><button id="restore">Import backup</button><input id="file" type="file" accept=".json" hidden></div></main>
 <dialog id="auth"><div class="row spread"><h2>Shared rentals</h2><button id="cancelAuth" aria-label="Close">✕</button></div>
@@ -128,9 +177,21 @@ header>.row{flex-wrap:wrap}
 <label>Rental terms<textarea id="terms" placeholder="Paste text from the listing to check the rental period, furniture and parking."></textarea></label>
 <p role="status"></p><button class="primary" id="saveLink">Save listing</button>
 </form></dialog>
+<dialog id="eventDialog" aria-labelledby="eventTitle">
+<div class="row spread"><h2 id="eventTitle"></h2><button id="closeEvent" aria-label="Close">✕</button></div>
+<p id="eventProperty"></p><div id="eventPhones"></div>
+<form id="eventForm">
+<label id="kindWrap">Outcome<select id="eventKind"></select></label>
+<p id="eventHelp"></p>
+<label id="whenWrap"><span id="timeLabel"></span><input id="when" type="datetime-local"></label>
+<label>Note (optional)<textarea id="eventNote" rows="2" maxlength="2000" placeholder="What happened?"></textarea></label>
+<div id="eventError" role="alert"></div><button id="saveEvent" class="primary">Save</button>
+</form></dialog>
 <dialog id="detail" aria-labelledby="name">
 <div class="row spread"><h2 id="name"></h2><button id="done" aria-label="Close">✕</button></div>
 <div id="summary"></div><button id="editLink">Edit listing</button><div id="validation"></div>
+<label id="fitWrap">Suitability<select id="fitDetail"><option value="">Unreviewed</option><option value="yes">Suitable</option><option value="no">Not suitable</option></select></label>
+<div id="activity"></div>
 <h3>Phone numbers</h3><div id="numbers"></div>
 <form id="phoneForm" class="row"><input id="phone" type="tel" placeholder="+34 …" aria-label="Phone number" maxlength="30" required><button>Add number</button></form>
 <div class="row spread"><h3>Photos</h3><button id="upload">＋ Add photos</button></div>
@@ -145,5 +206,5 @@ header>.row{flex-wrap:wrap}
 <p>Open Fotocasa · Most recent, your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
 <div id="searches"></div><p>Only Oviedo and Gijón are imported, up to €1,100 with at least two bedrooms. Rents above €1,000 go to Budget review for review. Matching links keep your notes.</p>
 <textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
-<script src="listings.js?v=4.4.0"></script><script src="parser.js?v=4.4.0"></script><script src="cloud.js?v=4.4.0"></script><script src="app.js?v=4.4.0"></script>
+<script src="listings.js?v=5.0.0"></script><script src="parser.js?v=5.0.0"></script><script src="cloud.js?v=5.0.0"></script><script src="app.js?v=5.0.0"></script>
 </html>

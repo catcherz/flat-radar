@@ -44,7 +44,7 @@ function fresh(x,old={}){
  const prices=[...(old.prices||[])]
  if(old.price&&old.price!==x.price&&x.price)prices.push({price:old.price,date:old.seen})
  const phones=(x.portalPhones||[]).filter(validPhone).filter(p=>!old.ignored?.includes(p))
- return enrich({...x,prices:prices.slice(-30),firstSeen:old.firstSeen||old.seen||x.seen,images:[...(x.images||[]),...(old.images||[])],terms:x.terms??old.terms,
+ return enrich({...x,activity:old.activity||[],todo:!!old.todo,viewing:old.viewing||'',callback:old.callback||'',declined:!!old.declined,legacyCall:old.legacyCall,prices:prices.slice(-30),firstSeen:old.firstSeen||old.seen||x.seen,images:[...(x.images||[]),...(old.images||[])],terms:x.terms??old.terms,
   parking:old.manualParking?old.parking:x.parking||old.parking,manualParking:old.manualParking,
   furniture:old.manualFurniture?old.furniture:x.furniture||old.furniture,manualFurniture:old.manualFurniture,
   reviewed:old.reviewed,flag:old.flag||{},fit:old.reviewed?old.fit:'',phones:[...new Set([...(old.phones||[]),...phones])],ignored:old.ignored||[],photos:old.photos||[],comments:old.comments||[]})
@@ -90,12 +90,125 @@ function outside(x){
  return [x.rooms===1?'1 bedroom':'',x.price>1000?'€'+(x.price-1000)+' over budget':''].filter(Boolean).join(' · ')
 }
 function needsReview(x){return x.rooms!==1&&!x.fit&&x.price>1000}
+labels.push('Need to call','Viewings','They declined')
+const calendarPath='M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2'
+paths.push(paths[5],calendarPath,paths[7])
+const outcomes={missed:'No answer',retry:'Call back',spoke:'Spoke',declined:'They declined',visit:'Viewing booked',reschedule:'Viewing rescheduled',cancel:'Viewing cancelled',done:'Viewing completed',reopen:'Reopened',reject:'Rejected by us'}
+const timeline=x=>x.activity||[]
+const attempts=x=>timeline(x).filter(a=>a.call)
+const logged=x=>attempts(x).length+Number(x.legacyCall??(!!x.flag[5]&&!attempts(x).length))
+function displaySlot(value){
+ if(!value)return ''
+ const [date,time]=value.split('T')
+ return new Date(date+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})+' · '+time
+}
+function stamp(ms){
+ return new Date(ms).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'})
+}
+function setFit(x,value){
+ x.fit=value;x.reviewed=true
+ if(value==='no'){x.todo=false;x.viewing='';x.callback=''}
+}
+function logEvent(x,event){
+ if(!Object.hasOwn(outcomes,event.kind))throw Error('Choose an outcome.')
+ if(['visit','reschedule'].includes(event.kind)&&!event.when)throw Error('Choose a viewing time.')
+ if(timeline(x).some(e=>e.id===event.id))return
+ x.legacyCall??=!!x.flag[5]&&!attempts(x).length
+ x.activity=[...timeline(x),event]
+ if(event.call)x.flag[5]=true
+ if(event.call||event.kind==='visit'||event.kind==='reschedule'){
+  x.todo=['missed','retry'].includes(event.kind)
+  x.callback=x.todo?event.when:''
+ }
+ if(event.kind==='declined'||event.kind==='reject'){
+  x.declined=event.kind==='declined'
+  setFit(x,'no')
+ }else if(event.kind==='reopen'){
+  x.declined=false;setFit(x,'')
+ }else if(['visit','reschedule'].includes(event.kind)){
+  x.viewing=event.when;x.declined=false;setFit(x,'yes')
+ }else if(['cancel','done'].includes(event.kind)){
+  x.viewing=''
+ }
+}
+function activityCard(x,button){
+ const n=logged(x),last=attempts(x).at(-1)
+ const closed=x.fit==='no'||x.declined
+ const info=[]
+ if(x.declined)info.push('<strong class="bad">They declined</strong>')
+ else if(x.fit==='no'&&x.reviewed)info.push('<strong class="bad">Rejected by us</strong>')
+ else if(x.viewing)info.push('<button data-action="visit" class="slot">'+icon(calendarPath)+' Viewing · '+esc(displaySlot(x.viewing))+'</button>')
+ if(x.todo&&x.callback)info.push('<strong>Call back · '+esc(displaySlot(x.callback))+'</strong>')
+ if(n)info.push('<button data-detail class="callInfo">'+n+(n===1?' call':' calls')+(last?' · '+outcomes[last.kind]+' · '+stamp(last.at):' · Earlier call')+'</button>')
+ return `<div class="next">
+ ${info.length?'<div class="outcome">'+info.join('')+'</div>':''}
+ <div class="decide">${closed?'<button data-action="reopen">Reopen</button>':
+ '<button data-action="queue" aria-pressed="'+!!x.todo+'" class="'+(x.todo?'queued':'')+'">'+icon(x.todo?paths[6]:paths[5])+'Need to call</button><button class="primary" data-action="call">Log call</button><button class="decline" data-action="reject">Reject</button>'}</div>
+ </div>
+ <footer>${button(4,'Messaged',icon(x.flag[4]?paths[6]:paths[2])+'Messaged')}${!closed?'<button class="calendarBtn" data-action="visit" aria-label="'+(x.viewing?'Manage viewing':'Schedule viewing')+'" title="'+(x.viewing?'Manage viewing':'Schedule viewing')+'">'+icon(calendarPath)+'</button>':''}<button data-detail>Details · ${x.comments.length}</button><a class="openLink" href="${esc(x.url)}" target="_blank" rel="noreferrer">Open ↗</a></footer>`
+}
+function historyBlock(x){
+ const legacy=x.legacyCall??(x.flag[5]&&!attempts(x).length)
+ return '<div class="row spread"><h3>Contact history · '+logged(x)+(logged(x)===1?' call':' calls')+'</h3>'+(x.fit!=='no'?'<button data-log>Log call</button>':'')+'</div>'+
+ [...timeline(x)].reverse().map(e=>'<section><div class="row spread"><b>'+(e.call?'Call · ':'')+esc(outcomes[e.kind])+'</b><small>'+stamp(e.at)+'</small></div>'+(e.when?'<strong>'+esc(displaySlot(e.when))+'</strong>':'')+(e.note?'<p>'+esc(e.note)+'</p>':'')+'</section>').join('')+
+ (legacy?'<section>Earlier call · Date and outcome unknown</section>':'')+(x.flag[2]?'<section>Previously contacted · Channel unknown</section>':'')
+}
+let eventUrl='',eventMode=''
+function eventOptions(){
+ const k=$('#eventKind').value
+ const viewing=['visit','reschedule'].includes(k)
+ const retry=['retry','missed'].includes(k)
+ $('#whenWrap').hidden=!viewing&&!retry
+ $('#when').required=viewing
+ $('#timeLabel').textContent=viewing?'Viewing time · Spain':'Call back · Spain (optional)'
+ $('#saveEvent').textContent=eventMode==='call'?'Save call':eventMode==='reject'?'Reject listing':'Save'
+}
+function openEvent(x,mode){
+ eventUrl=x.url;eventMode=mode
+ const kinds=mode==='call'?['missed','retry','spoke','declined','visit']:mode==='reject'?['reject']:x.viewing?['reschedule','done','cancel']:['visit']
+ $('#eventTitle').textContent=mode==='call'?'Log a call':mode==='reject'?'Reject this listing?':x.viewing?'Manage viewing':'Schedule viewing'
+ $('#eventProperty').textContent=x.title
+ $('#eventPhones').innerHTML=mode==='call'?x.phones.map(phoneLink).join(' · '):''
+ $('#eventKind').innerHTML=kinds.map(k=>'<option value="'+k+'">'+outcomes[k]+'</option>').join('')
+ $('#eventKind').value=kinds[0]
+ $('#kindWrap').hidden=kinds.length===1
+ $('#eventNote').value=''
+ $('#eventError').textContent=''
+ $('#when').value=mode==='visit'?x.viewing||'':''
+ $('#eventHelp').textContent=mode==='call'?'No answer and Call back keep this rental in Need to call.':mode==='reject'?'Move to Not suitable. You can reopen it later.':''
+ eventOptions()
+ $('#eventDialog').showModal()
+}
+$('#eventKind').onchange=eventOptions
+$('#closeEvent').onclick=()=>$('#eventDialog').close()
+$('#eventForm').onsubmit=async e=>{
+ e.preventDefault()
+ if($('#saveEvent').disabled)return
+ const kind=$('#eventKind').value
+ const event={id:crypto.randomUUID(),kind,call:eventMode==='call',at:Date.now(),when:$('#whenWrap').hidden?'':$('#when').value,note:$('#eventNote').value.trim()}
+ $('#saveEvent').disabled=true
+ try{
+  await change(eventUrl,x=>logEvent(x,event))
+  $('#eventDialog').close()
+ }catch(err){$('#eventError').textContent=err.message}
+ finally{$('#saveEvent').disabled=false}
+}
+$('#activity').onclick=e=>{if(e.target.closest('[data-log]'))openEvent(record(),'call')}
+$('#fitDetail').onchange=e=>change(selected,x=>{
+ if(x.declined&&e.target.value!=='no')logEvent(x,{kind:'reopen',at:Date.now(),id:crypto.randomUUID()})
+ setFit(x,e.target.value)
+})
+
 function matches(x,i){
  const f=x.flag
  if(i===11)return x.rooms===1
  if(x.rooms===1)return false
  if(i===3)return !!f[3]
  if(f[3])return false
+ if(i===12)return !!x.todo&&x.fit!=='no'
+ if(i===13)return !!x.viewing&&x.fit!=='no'
+ if(i===14)return !!x.declined
+ if(i===7&&x.declined)return false
  if(i===2)return f[2]||f[4]||f[5]
  if(i===10)return needsReview(x)
  if(i===8&&needsReview(x))return false
@@ -105,45 +218,53 @@ function matches(x,i){
 }
 function render(){
  $('#scopeHint').hidden=tab!==10
- $('nav').innerHTML=[0,10,9,7,6,1,2,4,5,8,3,11].filter(i=>i!==11||all.some(x=>x.rooms===1)).map(i=>'<button data-tab="'+i+'" class="'+(tab===i?'active':'')+'">'+icon(paths[i])+labels[i]+'<span>'+all.filter(x=>matches(x,i)).length+'</span></button>').join('')
+ $('nav').innerHTML=[0,12,13,4,5,14,7,10,9,1,2,6,8,3,11].filter(i=>i!==11||all.some(x=>x.rooms===1)).map(i=>'<button data-tab="'+i+'" class="'+(tab===i?'active':'')+'">'+icon(paths[i])+labels[i]+'<span>'+all.filter(x=>matches(x,i)).length+'</span></button>').join('')
  const latest=all.map(x=>x.seen).sort().pop()
  $('#date').textContent='Last import · '+latest.split('-').reverse().join('.')+(cloud.active?' · Shared workspace':' · Local database')+(extension?' · Chrome':'')
  const rows=all.filter(x=>matches(x,tab)&&Object.keys(fields).every(k=>!$('#'+k).value||$('#'+k).value===(x[k]||'unknown'))&&($('#city').value===''||x.c===+$('#city').value)&&(tab===11||x.rooms>=+$('#rooms').value||(!x.rooms&&+$('#rooms').value<=2))&&x.price<=+$('#price').value&&(!$('#source').value||source(x)===$('#source').value)&&(!$('#limit').checked||!x.limited)&&norm([x.title,x.zone,cities[x.c],...x.phones,...x.comments.map(n=>n.text)].join(' ')).includes(norm($('#q').value.trim())))
  rows.sort([(a,b)=>b.seen.localeCompare(a.seen)||listings.findIndex(v=>v.url===a.url)-listings.findIndex(v=>v.url===b.url),(a,b)=>a.price-b.price,(a,b)=>b.area-a.area][$('#sort').selectedIndex])
+ if(tab===13)rows.sort((a,b)=>a.viewing.localeCompare(b.viewing))
+ if(tab===12)rows.sort((a,b)=>(a.callback||'9999').localeCompare(b.callback||'9999'))
  $('#count').textContent=rows.length+' '+(rows.length===1?'rental':'rentals')
  $('#grid').innerHTML=rows.map(x=>{
  const s=source(x)
  const recent=x.firstSeen&&Date.now()-Date.parse(x.firstSeen+'T00:00:00Z')<48*3600000&&Date.now()>=Date.parse(x.firstSeen+'T00:00:00Z')&&!listings.some(seed=>seed.url===x.url)
  const button=(i,title,label)=>'<button aria-label="'+title+'" title="'+title+'" aria-pressed="'+!!x.flag[i]+'" class="'+(x.flag[i]?'active':'')+'" data-flag="'+i+'">'+(label||icon(paths[i]))+'</button>'
  return `<article data-url="${esc(x.url)}">
- ${x.photos.length||x.images.length?'<img loading="lazy" referrerpolicy="no-referrer" class="cover" alt="View rental photos" src="'+esc(x.photos[0]||x.images[0])+'">':''}<div class="row spread"><strong class="price">${x.price?'€'+x.price:'Rent unknown'} <small>/ month</small></strong><span class="badge ${s[0].toLowerCase()}">${s}</span></div>
+ ${x.photos.length||x.images.length?'<img loading="lazy" referrerpolicy="no-referrer" class="cover" alt="View rental photos" src="'+esc(x.photos[0]||x.images[0])+'">':''}<div class="cardhead"><strong class="price">${x.price?'€'+x.price:'Rent unknown'} <small>/ month</small></strong><div><span class="badge ${s[0].toLowerCase()}">${s}</span>${button(1,x.flag[1]?'Unsave':'Save')}${button(3,x.flag[3]?'Restore':'Archive')}</div></div>
  <div><h2>${esc(x.title)}</h2><p>${cities[x.c]||'City unknown'}${x.zone?' · '+esc(x.zone):''}</p></div>
  <div class="facts">${recent?'<span class="badge i">NEW</span>':''}<span>${icon('M2 19V6M2 16h20v3M2 12h20v4M5 12V8h6v4')}${x.rooms?x.rooms+(x.rooms===1?' bed':' beds'):'Beds unknown'}</span>
  ${x.area?'<span>'+icon('M3 3h18v18H3zM3 12h8V3M15 15h6')+x.area+' m²</span>':''}
+ ${x.fit==='yes'?'<span class="badge i">Suitable</span>':''}
  ${x.tag?'<span class="tag '+(x.limited?'warn':'')+'">'+esc(x.tag)+'</span>':''}</div>
- ${x.photos.length||x.phones.length||x.comments.length?'<div class="quick">'+(x.photos.length?'<button class="preview" data-detail><img alt="View photos" src="'+x.photos[0]+'"></button>':'')+(x.phones.length?phoneLink(x.phones[0]):'')+(x.comments.length?'<span>'+esc(x.comments.at(-1).text.slice(0,90))+'</span>':'')+'</div>':''}
+ ${x.phones.length||x.comments.length?'<div class="quick">'+(x.phones.length?phoneLink(x.phones[0]):'')+(x.comments.length?'<span>'+esc(x.comments.at(-1).text.slice(0,90))+'</span>':'')+'</div>':''}
  ${x.prices?.length?'<small>Previous rent · €'+esc(x.prices.at(-1).price)+'</small>':''}
  <div class="amenities">${Object.keys(fields).map(k=>'<label>'+(k==='parking'?'Parking':'Furniture')+'<select data-field="'+k+'">'+options(k,x[k])+'</select></label>').join('')}</div>
  ${outside(x)?'<div class="row spread review"><span>'+outside(x)+'</span>'+(needsReview(x)?'<button data-validate>Review</button>':'')+'</div>':''}
  ${x.limited&&!x.reviewed?'<div class="row spread review"><span>Auto · '+esc(x.reasons.join(' · '))+'</span><button data-validate>Validate</button></div>':''}
- <div class="controls">${button(4,'Messaged','Messaged')}${button(5,'Called','Called')}${x.flag[2]?button(2,'Clear old contact mark','Contacted ×'):''}
- <select aria-label="Suitability" class="${x.fit}">${[['','Unreviewed'],['yes','Suitable'],['no','Not suitable']].map(([v,l])=>'<option value="'+v+'" '+(v===x.fit?'selected':'')+'>'+l+'</option>').join('')}</select></div>
- <footer>${button(1,x.flag[1]?'Unsave':'Save')}${button(3,x.flag[3]?'Restore':'Archive')}<button data-detail title="Comments, photos and phone numbers">Details · ${x.comments.length}</button><a class="go" href="${esc(x.url)}" target="_blank" rel="noreferrer">Open ↗</a></footer></article>`
+ ${activityCard(x,button)}</article>`
  }).join('')||'<div class="empty">No matching rentals. Try another filter or list.</div>'
 }
 $('nav').onclick=e=>{let b=e.target.closest('button');if(b){tab=+b.dataset.tab
- if(tab===10){$('#price').value='1100';$('#rooms').value='2'}
+ if([10,12,13].includes(tab)){$('#price').value='1100';$('#rooms').value='2'}
  render()}}
 $('#grid').onchange=e=>change(e.target.closest('article').dataset.url,x=>{
  const k=e.target.dataset.field
  if(k){x[k]=e.target.value;x[k==='parking'?'manualParking':'manualFurniture']=true}
- else{x.fit=e.target.value;x.reviewed=true}
+ else setFit(x,e.target.value)
 })
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.hidden=true},true)
 $('#grid').onclick=e=>{
  const b=e.target.closest('button,.cover')
  if(!b)return
  const url=b.closest('article').dataset.url,i=b.dataset.flag
+ const action=b.dataset.action
+ if(action==='queue')return change(url,x=>{
+  x.todo=!x.todo
+  if(!x.todo)x.callback=''
+ })
+ if(action==='reopen')return change(url,x=>logEvent(x,{kind:'reopen',at:Date.now(),id:crypto.randomUUID()}))
+ if(action)return openEvent(all.find(x=>x.url===url),action)
  if(i)return change(url,x=>x.flag[i]=!x.flag[i])
  selected=url
  $('#photoState').textContent=''
@@ -157,6 +278,8 @@ const phoneLink=p=>'<a href="tel:'+p+'">'+p+'</a>'
 function detail(){
  const x=record()
  $('#name').textContent=x.title
+ $('#fitDetail').value=x.fit
+ $('#activity').innerHTML=historyBlock(x)
  $('#summary').innerHTML='<p>'+[cities[x.c],x.price?'€'+x.price+' / month':'',x.rooms?x.rooms+(x.rooms===1?' bedroom':' bedrooms'):''].filter(Boolean).join(' · ')+'</p>'
  if(Array.isArray(x.prices)&&x.prices.length)$('#summary').innerHTML+='<p>Rent history · '+x.prices.map(p=>esc(p.date)+' €'+esc(p.price)).join(' → ')+' → €'+x.price+'</p>'
  $('#validation').innerHTML=needsReview(x)?'<b>'+outside(x)+'</b><p>Outside the main search. Include this rental?</p><div class="row spread"><a target="_blank" rel="noreferrer" href="'+esc(x.url)+'">Check listing ↗</a><button data-decision="no">Not suitable</button><button data-decision="yes">Suitable</button></div>':x.limited?'<b>'+esc(x.reasons.join(' · '))+'</b><p>'+esc(x.terms||x.tag||'Check the original terms.')+'</p><div class="row spread"><a target="_blank" rel="noreferrer" href="'+esc(x.url)+'">Check listing ↗</a>'+(x.reviewed?'Reviewed':'<button data-decision="no">Confirm rejection</button><button data-decision="yes">Suitable</button>')+'</div>':''
@@ -252,6 +375,8 @@ function validateBackup(data){
  if(data.version!==2||!Array.isArray(data.rows))throw Error('Invalid backup')
  for(const x of data.rows){
   check(x)
+  if(x.activity!==undefined&&(!Array.isArray(x.activity)||x.activity.some(e=>!e||!Object.hasOwn(outcomes,e.kind)||!Number.isFinite(e.at))))throw Error('Invalid call history')
+  for(const time of [x.viewing,x.callback,...timeline(x).map(a=>a.when)])if(time&&!/^\d{4}-\d{2}-\d{2}T\d\d:\d\d$/.test(time))throw Error('Invalid appointment time')
   if(typeof x.title!=='string'||(x.images&&!Array.isArray(x.images))||(x.reasons&&!Array.isArray(x.reasons))||!['yes','no',''].includes(x.fit)||!x.flag||!x.phones.every(validPhone)||!x.ignored.every(validPhone)||!x.photos.every(validImage)||!x.comments.every(n=>typeof n.text==='string'&&Number.isFinite(n.time)))throw Error('Invalid details')
  }
  return data.rows.map(x=>enrich({...x,reviewed:x.reviewed??!!x.fit}))
@@ -259,12 +384,17 @@ function validateBackup(data){
 function mergeShared(current,incoming){
  if(!current)return incoming
  const x=structuredClone(current)
+ const events=new Map([...timeline(x),...timeline(incoming)].map(a=>[a.id,a]))
+ if(!timeline(x).length&&!x.todo&&!x.reviewed){
+  for(const k of ['todo','viewing','callback','declined','legacyCall'])if(incoming[k]!==undefined)x[k]=incoming[k]
+ }
+ x.activity=[...events.values()].sort((a,b)=>a.at-b.at)
  const notes=new Map([...x.comments,...incoming.comments].map(n=>[JSON.stringify([n.time,n.text]),n]))
  x.comments=[...notes.values()].sort((a,b)=>a.time-b.time)
  for(const k of ['photos','phones','images'])x[k]=[...new Set([...x[k],...(incoming[k]||[])])]
  x.phones=x.phones.filter(p=>!x.ignored.includes(p))
  for(const k of [1,2,3,4,5])if(x.flag[k]===undefined&&incoming.flag[k])x.flag[k]=true
- if(!x.reviewed&&incoming.reviewed){x.reviewed=true;x.fit=incoming.fit}
+ if(!x.reviewed&&incoming.reviewed){setFit(x,incoming.fit)}
  for(const [k,manual] of [['parking','manualParking'],['furniture','manualFurniture']]){
   if(!x[manual]&&incoming[manual]){x[k]=incoming[k];x[manual]=true}
  }
@@ -309,7 +439,7 @@ async function start(){
 $('#validation').onclick=async e=>{
  const decision=e.target.dataset.decision
  if(!decision)return
- await change(selected,x=>{x.fit=decision;x.reviewed=true})
+ await change(selected,x=>setFit(x,decision))
  $('#detail').close()
 }
 function canonical(value){
