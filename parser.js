@@ -1,11 +1,15 @@
+function rentalKey(url){
+ const match=url.match(/^https:\/\/www\.fotocasa\.es\/(?:en\/rental\/home|es\/alquiler\/vivienda)\/(oviedo|gijon)\/[^/?#]+\/(\d+)\/d$/)
+ return match?'fotocasa:'+match[1]+':'+match[2]:url
+}
 function parseListings(root,base=''){
   const found=new Map()
   for(const a of root.querySelectorAll('a[href]')){
     let u
-    try{u=new URL(a.getAttribute('href'),base||'https://www.idealista.com/')}catch{continue}
+    try{u=new URL(a.getAttribute('href'),base||(/^\/(?:en\/rental|es\/alquiler)\//.test(a.getAttribute('href'))?'https://www.fotocasa.es/':'https://www.idealista.com/'))}catch{continue}
     if(u.hostname.endsWith('idealista.com'))u.pathname=u.pathname.replace(/^\/en\/inmueble\//,'/inmueble/')
     const ideal=/^(www\.)?idealista\.com$/.test(u.hostname)&&/^\/inmueble\/\d+\/?$/.test(u.pathname)
-    const foto=/^(www\.)?fotocasa\.es$/.test(u.hostname)&&/^\/es\/alquiler\/vivienda\/(oviedo|gijon)\/[^/]+\/\d+\/d\/?$/.test(u.pathname)
+    const foto=/^(www\.)?fotocasa\.es$/.test(u.hostname)&&/^\/(?:es\/alquiler\/vivienda|en\/rental\/home)\/(oviedo|gijon)\/[^/]+\/\d+\/d\/?$/.test(u.pathname)
     if(!ideal&&!foto)continue
     const url='https://www.'+(ideal?'idealista.com':'fotocasa.es')+u.pathname.replace(/\/?$/,ideal?'/':'')
     const title=(a.getAttribute('title')||a.textContent).trim().replace(/\s+/g,' ').replace(/^(piso|ático|apartamento|dúplex) (de alquiler )?en /i,'')
@@ -21,15 +25,16 @@ function parseListings(root,base=''){
       }
       const t=parts.join(' ').replace(/\s+/g,' ')
       const prices=[...t.matchAll(/(?:€\s*(\d[\d.,]*)|(\d[\d.,]*)\s*€)\s*(?:\/\s*|per\s+)(?:mes|month|mo)\b/gi)]
-      const rooms=t.match(/(\d+)\s*(?:hab(?:s|itaciones)?|beds?|bedrooms?|bdrms?|br)\b/i)
+      const rooms=t.match(/(\d+)\s*(?:hab(?:s|itaciones)?|rooms?|beds?|bedrooms?|bdrms?|br)\b/i)
       if(!prices.length||!rooms)continue
+      if(foto&&prices.length>1&&box.querySelectorAll('h3').length<=1&&prices.every(m=>m[0]===prices[0][0]))prices.length=1
       if(prices.length>1||/\bventa\b/i.test(title))break
       const price=Number((prices[0][1]||prices[0][2]).replace(/[.,]/g,''))
       const city=(u.pathname+' '+title+' '+t).match(/\b(oviedo|gij[oó]n)\b/i)
       if(!city||!price||price>1100||+rooms[1]<1)break
-      const info=classify(t),limited=!!info.reasons.length
+      const info=classify(t+(foto?' '+u.pathname.split('/').filter(Boolean).at(-3).replaceAll('-',' '):'')),limited=!!info.reasons.length
       const portalPhones=Array.from(box.querySelectorAll('a[href^="tel:"]'),link=>link.getAttribute('href').slice(4).replace(/[ ().-]/g,'')).filter(v=>/^(?:\+34)?[6789]\d{8}$/.test(v))
-      found.set(url,{url,title,...info,images:pictures(box),portalPhones,c:+(!/^oviedo$/i.test(city[1])),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),limited,tag:limited?'Check rental terms':'',seen:new Date().toLocaleDateString('sv-SE')})
+      found.set(rentalKey(url),{url,title,...info,images:pictures(box),portalPhones,c:+(!/^oviedo$/i.test(city[1])),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),limited,tag:limited?'Check rental terms':'',seen:new Date().toLocaleDateString('sv-SE')})
       break
     }
   }
@@ -42,7 +47,7 @@ function classify(text){
  if(/\bmir\b/.test(t)&&!/\bno (?:se (?:admiten|aceptan) )?mir\b/.test(t))reasons.push('MIR')
  if(/\b(?:estudiantes?|students?|curso (?:academico|escolar|20\d\d))\b/.test(t)&&!/\bno (?:se (?:admiten|aceptan|alquila a) |para )?(?:estudiantes?|students?)/.test(t))reasons.push('Student rental')
  if(/\b(?:temporadas?|temporal|corta (?:duracion|estancia)|vacacional|seasonal rental|temporary rental|short[- ]term|por (?:dias|semanas)|septiembre a junio)\b/.test(t.replace(/\b(?:no (?:se alquila |alquiler )?(?:por |de )?|fuera de |larga )temporadas?\b/g,'')))reasons.push('Short-term rental')
- const furniture=/\b(?:sin (?:amueblar|muebles)|no[- ]amueblado|unfurnished|without furniture)\b/.test(t)?'no':/\b(?:semi[- ]?amueblad[oa]|parcialmente amueblad[oa])\b/.test(t)?'partial':/\b(?:amueblad[oa]|con muebles|furnished)\b/.test(t)?'yes':''
+ const furniture=/\b(?:sin (?:amueblar|muebles)|no[- ]amueblado|unfurnished|not furnished|without furniture)\b/.test(t)?'no':/\b(?:semi[- ]?amueblad[oa]|parcialmente amueblad[oa])\b/.test(t)?'partial':/\b(?:amueblad[oa]|con muebles|furnished)\b/.test(t)?'yes':''
  const parking=/\b(?:sin|no (?:hay|tiene|dispone de)) (?:plaza de )?(?:garaje|parking)/.test(t)?'no':/(?:garaje|parking) (?:opcional|opc\.|aparte|por \d+)/.test(t)?'extra':/(?:garaje|parking) incluid[ao]|parking included/.test(t)?'included':/\b(?:garaje|parking)\b/.test(t)?'yes':''
  return {reasons,furniture,parking}
 }

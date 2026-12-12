@@ -87,7 +87,8 @@ header>.row{flex-wrap:wrap}
 <main>
 <header><div><h1>Rentals in Asturias</h1><p id="date"></p></div><div class="row"><button id="add">Import</button><button class="primary" id="addLink">＋ Add link</button></div></header>
 <div class="cloudbar"><span id="syncState" role="status">Local only</span><button id="login" disabled>Sign in to sync</button><button id="syncNow" hidden>Sync now</button><button id="move" hidden>Import local data</button><button id="logout" hidden>Sign out</button></div>
-<div class="row spread" id="areaBar" hidden><a id="areaSearch" class="go" rel="noreferrer" target="_blank">Search Idealista ↗</a><small>Saved area · 1+ bedrooms · Up to €1,100</small></div>
+<div class="row spread" id="areaBar"><a href="https://www.fotocasa.es/en/rental/homes/asturias-province/all-zones/l?sortType=publicationDate" target="_blank" rel="noreferrer" class="go">Fotocasa · Most recent ↗</a><a hidden id="areaSearch" class="go" rel="noreferrer" target="_blank">Search Idealista ↗</a><small>Oviedo &amp; Gijón · 1+ bedrooms · Up to €1,100</small></div>
+<div id="autoBox" hidden><label><input type="checkbox" id="autoCollect"> Share new listings from open searches automatically</label><p>Keep this signed-in extension tab open. Both members will see matching rentals as you browse. Closed searches are not monitored.</p></div>
 <section class="hero">
 <svg viewBox="0 0 400 112" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
 <circle cx="305" cy="44" r="28" fill="#ffce88"/>
@@ -141,8 +142,8 @@ header>.row{flex-wrap:wrap}
 </dialog>
 <dialog id="viewer"><button id="closePhoto">Close</button><img id="large" alt="Rental photo"></dialog>
 <dialog id="importer"><div class="row spread"><h2>Import listings</h2><button id="close" aria-label="Close">✕</button></div>
-<p>Open your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
-<div id="searches"></div><p>Import up to €1,100 with at least one bedroom. One-bedroom rentals and rents above €1,000 go to Budget & beds for review. Matching links keep your notes.</p>
+<p>Open Fotocasa · Most recent, your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
+<div id="searches"></div><p>Only Oviedo and Gijón are imported, up to €1,100 with at least one bedroom. One-bedroom rentals and rents above €1,000 go to Budget & beds for review. Matching links keep your notes.</p>
 <textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
-<script src="listings.js?v=4.2.0"></script><script src="parser.js?v=4.2.0"></script><script src="cloud.js?v=4.2.0"></script><script src="app.js?v=4.2.0"></script>
+<script src="listings.js?v=4.3.0"></script><script src="parser.js?v=4.3.0"></script><script src="cloud.js?v=4.3.0"></script><script src="app.js?v=4.3.0"></script>
 </html>

@@ -9,6 +9,8 @@ function status(msg,bad=false){
 }
 function controls(){
  $('#login').hidden=connected
+ $('#autoBox').hidden=!connected||!globalThis.chrome?.storage?.local
+ if(!connected)$('#autoCollect').checked=false
  $('#login').disabled=false
  for(const sel of ['#syncNow','#logout','#move'])$(sel).hidden=!connected
 }
@@ -61,7 +63,7 @@ async function getWorkspace(full){
 async function decode(data){
  const link=data.idealista_search
  const allowed=typeof link==='string'&&link.startsWith('https://www.idealista.com/en/areas/alquiler-viviendas/')
- $('#areaBar').hidden=!allowed
+ $('#areaSearch').hidden=!allowed
  $('#areaSearch').href=allowed?link:''
  const rows=[]
  for(const x of data.rentals){
@@ -126,7 +128,7 @@ function run(task){
 }
 function forget(){
  auth=null;connected=false;rev=0
- $('#areaBar').hidden=true
+ $('#areaSearch').hidden=true
  $('#areaSearch').href=''
  picturesById.clear();idsByData.clear()
  try{sessionStorage.removeItem(sessionKey)}catch{}
@@ -156,7 +158,7 @@ async function importLocal(){
  const changed=local.filter(x=>JSON.stringify(x,(k,v)=>['firstSeen','prices'].includes(k)?undefined:v)!==pristine.get(x.url))
  if(!changed.length){status('No local changes to import.');return}
  if(!confirm('Upload '+changed.length+' local rentals with comments, phone numbers and photos? Both members will see them. Existing shared decisions take priority.'))return
- await write((map,put)=>changed.forEach(x=>put(mergeShared(map.get(x.url),x))))
+ await write((map,put)=>changed.forEach(x=>put(mergeShared(matching(map,x.url),x))))
 }
 function poll(){
  if(connected&&!pending&&!document.hidden&&!document.querySelector('dialog[open]:not(#detail)'))run(()=>pull()).catch(()=>{})

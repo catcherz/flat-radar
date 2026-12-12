@@ -23,7 +23,7 @@ let tab=0,all=[],selected='',db
 const record=()=>all.find(x=>x.url===selected)
 const validPhone=v=>typeof v==='string'&&/^\+?\d{7,15}$/.test(v)
 const validImage=v=>typeof v==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/]+=*$/.test(v)
-const validURL=v=>/^https:\/\/www\.(idealista\.com\/inmueble\/\d+\/|fotocasa\.es\/es\/alquiler\/vivienda\/(oviedo|gijon)\/[^/?#]+\/\d+\/d)$/.test(v)
+const validURL=v=>/^https:\/\/www\.(idealista\.com\/inmueble\/\d+\/|fotocasa\.es\/(?:es\/alquiler\/vivienda|en\/rental\/home)\/(oviedo|gijon)\/[^/?#]+\/\d+\/d)$/.test(v)
 function check(x){
  if(typeof x.url!=='string'||!validURL(x.url)||![-1,0,1].includes(x.c)||typeof x.title!=='string'||!Number.isInteger(x.rooms)||x.rooms<0||!Number.isFinite(x.price)||x.price<0||x.price>1100||!Number.isFinite(x.area)||!/^\d{4}-\d\d-\d\d$/.test(x.seen))throw Error('Invalid rental data')
  return x
@@ -220,8 +220,15 @@ $('#closePhoto').onclick=()=>$('#viewer').close()
 $('#viewer').onclose=()=>$('#large').removeAttribute('src')
 $('#add').onclick=()=>{$('#importer [role=status]').textContent='';$('#importer').showModal();$('#importer textarea').focus()}
 $('#close').onclick=()=>$('#importer').close()
+function matching(map,url){
+ return map.get(url)||[...map.values()].find(x=>rentalKey(x.url)===rentalKey(url))
+}
+function upsert(map,put,x){
+ const old=matching(map,x.url)
+ put(fresh(old?{...x,url:old.url}:x,old))
+}
 function merge(rows){
- return update((map,put)=>{for(const x of rows)put(fresh(x,map.get(x.url)))})
+ return update((map,put)=>{for(const x of rows)upsert(map,put,x)})
 }
 $('#importer textarea').onpaste=async e=>{
  e.preventDefault()
@@ -267,7 +274,7 @@ $('#file').onchange=async e=>{
  e.target.value=''
  const rows=validateBackup(JSON.parse(await file.text()))
  if(cloud.active){
-  if(confirm('Merge '+rows.length+' rentals into the shared collection? Both members will see the imported data. Existing shared decisions take priority.'))await update((map,put)=>rows.forEach(x=>put(mergeShared(map.get(x.url),x))))
+  if(confirm('Merge '+rows.length+' rentals into the shared collection? Both members will see the imported data. Existing shared decisions take priority.'))await update((map,put)=>rows.forEach(x=>put(mergeShared(matching(map,x.url),x))))
   return
  }
  if(confirm('Restore '+rows.length+' rentals? Matching records, including comments and photos, will be replaced. Other rentals will stay.'))await update((map,put)=>rows.forEach(put))
@@ -279,12 +286,20 @@ async function start(){
  await update((map,put)=>{
   for(const x of map.values())if(!x.reasons||!x.images)put(enrich({...x,reviewed:x.reviewed??!!x.fit}))
   for(const x of [...listings,...Object.values(extra)]){
-   if(!map.has(x.url))put(fresh(extra[x.url]||x,{flag:flags[x.url]}))
+   if(!map.has(x.url)&&matching(map,x.url))upsert(map,put,x)
+   else if(!map.has(x.url))put(fresh(extra[x.url]||x,{flag:flags[x.url]}))
    else if(extra[x.url]===x&&x.seen===map.get(x.url).seen&&x.portalPhones?.length)put(fresh(x,map.get(x.url)))
    else if(extra[x.url]===x&&x.seen>map.get(x.url).seen)put(fresh(x,map.get(x.url)))
   }
  })
- if(extension)chrome.storage.onChanged.addListener(changes=>localUpdate((map,put)=>{for(const {newValue:x} of Object.values(changes))if(x)put(fresh(x,map.get(x.url)))}))
+ if(extension)chrome.storage.onChanged.addListener(async changes=>{
+  const rows=Object.values(changes).map(c=>c.newValue).filter(x=>x&&validURL(x.url))
+  if(!rows.length)return
+  await localUpdate((map,put)=>rows.forEach(x=>upsert(map,put,x)))
+  if(cloud.active&&$('#autoCollect').checked)await cloud.update((map,put)=>{
+   for(const x of rows)if(!matching(map,x.url))upsert(map,put,x)
+  },true)
+ })
  window.addEventListener('focus',()=>{if(!document.querySelector('dialog[open]'))update(()=>{})})
 }
 $('#validation').onclick=async e=>{
@@ -334,7 +349,7 @@ $('#linkForm').onsubmit=async e=>{
  const status=$('#linkForm [role=status]')
  try{
   const url=canonical($('#address').value.trim())
-  const prior=all.find(x=>x.url===url)
+  const prior=all.find(x=>rentalKey(x.url)===rentalKey(url))
   if(prior&&!$('#address').readOnly){
    $('#linkDialog').close()
    openLink(prior)
