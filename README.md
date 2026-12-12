@@ -4,7 +4,9 @@
 
 ## Search and review
 
-Use Add link to save a direct Idealista or Fotocasa rental. Unknown fields can be completed later in Details → Edit listing. Import accepts formatted city search results copied with links, prices and bedrooms. The search covers Oviedo and Gijón, two or more bedrooms and rent up to €1,000 per month.
+Use Add link to save a direct Idealista or Fotocasa rental. Unknown fields can be completed later in Details → Edit listing. Import accepts formatted city search results copied with links, prices and bedrooms. Active includes Oviedo and Gijón rentals with two or more bedrooms up to €1,000 per month, plus manually approved exceptions. Budget & beds holds one-bedroom rentals or rents above €1,000 through €1,100 pending a decision. Restricted rentals still go to Not suitable and To validate. Matched URLs keep their decisions and previous rent on reimport.
+
+Sign in to open Search Idealista with the saved map area. Copy the formatted English or Spanish results into Import. The updated Chrome extension also recognises Idealista area searches. Use Import local data in the extension dashboard to share newly collected listings. There is no background search.
 
 MIR, student and temporary rentals are flagged as Not suitable. Open To validate, check the listing, then confirm or reverse the result. Manual decisions and parking and furnishing selections persist on reimport. Screening is heuristic. Unknown details need verification.
 

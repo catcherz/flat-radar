@@ -54,11 +54,15 @@ async function readPhotoById(id){
  return row.image
 }
 async function getWorkspace(full){
- const rows=await request('/rest/v1/flat_radar?select=revision'+(full?',rentals':''))
+ const rows=await request('/rest/v1/flat_radar?select=revision'+(full?',rentals,idealista_search':''))
  if(rows.length!==1)throw Error('This account has no shared Flat Radar workspace.')
  return rows[0]
 }
 async function decode(data){
+ const link=data.idealista_search
+ const allowed=typeof link==='string'&&link.startsWith('https://www.idealista.com/en/areas/alquiler-viviendas/')
+ $('#areaBar').hidden=!allowed
+ $('#areaSearch').href=allowed?link:''
  const rows=[]
  for(const x of data.rentals){
   const photos=[]
@@ -122,6 +126,8 @@ function run(task){
 }
 function forget(){
  auth=null;connected=false;rev=0
+ $('#areaBar').hidden=true
+ $('#areaSearch').href=''
  picturesById.clear();idsByData.clear()
  try{sessionStorage.removeItem(sessionKey)}catch{}
 }
@@ -146,8 +152,8 @@ async function importLocal(){
   q.onsuccess=()=>resolve(q.result)
   q.onerror=()=>reject(q.error)
  })
- const pristine=new Map(listings.map(x=>[x.url,JSON.stringify(fresh(x))]))
- const changed=local.filter(x=>JSON.stringify(x)!==pristine.get(x.url))
+ const pristine=new Map(listings.map(x=>[x.url,JSON.stringify(fresh(x),(k,v)=>['firstSeen','prices'].includes(k)?undefined:v)]))
+ const changed=local.filter(x=>JSON.stringify(x,(k,v)=>['firstSeen','prices'].includes(k)?undefined:v)!==pristine.get(x.url))
  if(!changed.length){status('No local changes to import.');return}
  if(!confirm('Upload '+changed.length+' local rentals with comments, phone numbers and photos? Both members will see them. Existing shared decisions take priority.'))return
  await write((map,put)=>changed.forEach(x=>put(mergeShared(map.get(x.url),x))))

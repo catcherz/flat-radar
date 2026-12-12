@@ -74,6 +74,10 @@ footer{margin-top:0}footer button,footer .go{font-size:13px;padding:8px}
 .cloudbar button{font-size:13px;padding:7px 10px;min-height:36px}
 #credentials input{display:block;width:100%;margin:5px 0 12px;font-size:16px}
 #loginError,#syncState.error{color:#993d2b}
+#areaBar{margin-top:14px;flex-wrap:wrap}
+#scopeHint{margin-top:12px;background:#fff3dc;color:#75490e;border-radius:10px;padding:12px}
+#scopeHint b{display:block}
+header>.row{flex-wrap:wrap}
 </style>
 <aside>
 <div class="brand"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H3Z"/><circle cx="12" cy="14" r="4"/><path d="m12 14 5-5"/></svg>Flat Radar</div>
@@ -83,6 +87,7 @@ footer{margin-top:0}footer button,footer .go{font-size:13px;padding:8px}
 <main>
 <header><div><h1>Rentals in Asturias</h1><p id="date"></p></div><div class="row"><button id="add">Import</button><button class="primary" id="addLink">＋ Add link</button></div></header>
 <div class="cloudbar"><span id="syncState" role="status">Local only</span><button id="login" disabled>Sign in to sync</button><button id="syncNow" hidden>Sync now</button><button id="move" hidden>Import local data</button><button id="logout" hidden>Sign out</button></div>
+<div class="row spread" id="areaBar" hidden><a id="areaSearch" class="go" rel="noreferrer" target="_blank">Search Idealista ↗</a><small>Saved area · 1+ bedrooms · Up to €1,100</small></div>
 <section class="hero">
 <svg viewBox="0 0 400 112" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
 <circle cx="305" cy="44" r="28" fill="#ffce88"/>
@@ -99,12 +104,12 @@ footer{margin-top:0}footer button,footer .go{font-size:13px;padding:8px}
 <input type="search" id="q" aria-label="Search" placeholder="Search rentals & notes">
 <select id="city" aria-label="City"><option value="">Both cities</option><option value="0">Oviedo</option><option value="1">Gijón</option></select>
 <select id="price" aria-label="Rent"></select>
-<select id="rooms" aria-label="Bedrooms"><option value="2">2+ bedrooms</option><option value="3">3+ bedrooms</option><option value="4">4+ bedrooms</option></select>
+<select id="rooms" aria-label="Bedrooms"><option value="1">Any bedrooms</option><option value="2">2+ bedrooms</option><option value="3">3+ bedrooms</option><option value="4">4+ bedrooms</option></select>
 <select id="parking" aria-label="Parking"></select><select id="furniture" aria-label="Furniture"></select><select id="source" aria-label="Source"><option value="">Both sites</option><option>Idealista</option><option>Fotocasa</option></select>
 </div>
 <div class="row spread"><b id="count"></b><label><input id="limit" type="checkbox"> Hide seasonal and student rentals</label>
 <select id="sort" aria-label="Sort by"><option>Newest first</option><option>Lowest rent</option><option>Largest area</option></select></div>
-<p style="margin-top:12px;font-size:13px">Open <b>Details</b> to add comments, phone numbers and photos. The count shows saved comments.</p><div id="notice" role="alert"></div><div id="grid"></div>
+<p style="margin-top:12px;font-size:13px">Open <b>Details</b> to add comments, phone numbers and photos. The count shows saved comments.</p><div id="scopeHint" hidden><b>Budget &amp; beds</b>One bedroom or €1,001–€1,100 per month. Choose Suitable to move a rental to Active or Not suitable to decline it.</div><div id="notice" role="alert"></div><div id="grid"></div>
 <p style="margin-top:20px">Check availability and rental terms on the original listing. Sign in to share listings, comments, photos and decisions with the other member.</p>
 <div class="row backup"><button id="backup">Export backup</button><button id="restore">Import backup</button><input id="file" type="file" accept=".json" hidden></div></main>
 <dialog id="auth"><div class="row spread"><h2>Shared rentals</h2><button id="cancelAuth" aria-label="Close">✕</button></div>
@@ -118,7 +123,7 @@ footer{margin-top:0}footer button,footer .go{font-size:13px;padding:8px}
 <p>Save a link now or fill in the details below. Missing information stays marked as unknown.</p>
 <label>Street or title<input id="street" maxlength="160"></label>
 <label>City<select id="town"><option value="">Unknown</option><option value="0">Oviedo</option><option value="1">Gijón</option></select></label>
-<div class="row"><label>Rent (€)<input type="number" id="cost" min="1" max="1000"></label><label>Bedrooms<input type="number" id="beds" min="2" max="30"></label><label>Area (m²)<input id="size" type="number" min="1"></label></div>
+<div class="row"><label>Rent (€)<input type="number" id="cost" min="1" max="1100"></label><label>Bedrooms<input type="number" id="beds" min="1" max="30"></label><label>Area (m²)<input id="size" type="number" min="1"></label></div>
 <label>Rental terms<textarea id="terms" placeholder="Paste text from the listing to check the rental period, furniture and parking."></textarea></label>
 <p role="status"></p><button class="primary" id="saveLink">Save listing</button>
 </form></dialog>
@@ -136,8 +141,8 @@ footer{margin-top:0}footer button,footer .go{font-size:13px;padding:8px}
 </dialog>
 <dialog id="viewer"><button id="closePhoto">Close</button><img id="large" alt="Rental photo"></dialog>
 <dialog id="importer"><div class="row spread"><h2>Import listings</h2><button id="close" aria-label="Close">✕</button></div>
-<p>Open a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
-<div id="searches"></div><p>Only recognised rentals with at least two bedrooms up to €1,000 are saved. Matching links keep your notes.</p>
+<p>Open your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
+<div id="searches"></div><p>Import up to €1,100 with at least one bedroom. One-bedroom rentals and rents above €1,000 go to Budget & beds for review. Matching links keep your notes.</p>
 <textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
-<script src="listings.js?v=4.1.0"></script><script src="parser.js?v=4.1.0"></script><script src="cloud.js?v=4.1.0"></script><script src="app.js?v=4.1.0"></script>
+<script src="listings.js?v=4.2.0"></script><script src="parser.js?v=4.2.0"></script><script src="cloud.js?v=4.2.0"></script><script src="app.js?v=4.2.0"></script>
 </html>
