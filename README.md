@@ -4,19 +4,22 @@
 
 ## Search and review
 
-Use Add link to save a direct Idealista or Fotocasa rental. Unknown fields can be completed later in Details → Edit listing. Import accepts formatted city search results copied with links, prices and bedrooms. Active includes Oviedo and Gijón rentals with two or more bedrooms up to €1,000 per month, plus manually approved exceptions. Budget review holds rentals with two or more bedrooms above €1,000 through €1,100 pending a decision. New one-bedroom listings are excluded. Existing one-bedroom records are retained in Previous 1-bed. Use Oviedo map or Gijón map to draw your own search area. Restricted rentals still go to Not suitable and To validate. Matched URLs keep their decisions and previous rent on reimport.
+Active starts with New and then In progress. Use the New filter to see only untouched rentals. Opening a listing, reading details or importing it again does not count as an interaction. Saving, queuing, commenting and editing do. The first recorded action by either member moves a listing out of New. In touch and Need to call can overlap. Upcoming visits appear in Viewings. Closed separates refusals from your own rejections. Auto-rejected listings also appear in To review until validated.
 
-Sign in to open Search Idealista with the saved map area. Copy the formatted English or Spanish results into Import. The updated Chrome extension also recognises Idealista area searches. Use Import local data in the extension dashboard to share newly collected listings. Fotocasa · Most recent opens the English Asturias search sorted by publication date. Only Oviedo and Gijón are retained. The same Fotocasa property ID in English and Spanish maps to one rental.
+
+Use Add link to save a direct Idealista or Fotocasa rental. Unknown fields can be completed later in Details → Edit listing. Import accepts formatted city search results copied with links, prices and bedrooms. Active includes rentals from the search area with two or more bedrooms up to €1,000 per month, plus manually approved exceptions. To review → Budget holds rentals with two or more bedrooms above €1,000 through €1,100 pending a decision. New one-bedroom listings are excluded. Existing one-bedroom records are retained in Previous 1-bed. Use Oviedo map or Gijón map to draw your own search area. Restricted rentals still go to Not suitable and To review → Rental terms. Matched URLs keep their decisions and previous rent on reimport.
+
+Sign in to open Search Idealista with the saved map area. Copy the formatted English or Spanish results into Import. The updated Chrome extension also recognises Idealista area searches. Use Import local data in the extension dashboard to share newly collected listings. Fotocasa · Most recent opens the English Asturias search sorted by publication date. Check city holds unrecognised locations. Review the search area before importing a full province. The same Fotocasa property ID in English and Spanish maps to one rental.
 
 In the signed-in extension dashboard, enable Share new listings from open searches automatically to share newly detected listings as you browse. Keep the extension dashboard open. This does not refresh portal pages or monitor closed searches.
 
-MIR, student and temporary rentals are flagged as Not suitable. Open To validate, check the listing, then confirm or reverse the result. Manual decisions and parking and furnishing selections persist on reimport. Screening is heuristic. Unknown details need verification.
+MIR, student and temporary rentals are flagged as Not suitable. Open To review → Rental terms, check the listing, then confirm or reverse the result. Manual decisions and parking and furnishing selections persist on reimport. Screening is heuristic. Unknown details need verification.
 
 ## Calls and viewings
 
 Need to call puts a rental in the shared call list. Messaged is independent. Use Log call for each attempt. No answer and Call back keep the rental in the call list, with an optional callback date. Spoke clears the task. They declined is separate from rejecting a rental yourself. Use Reopen to reconsider.
 
-Viewing booked records a call and a viewing. The calendar button can schedule a viewing without a call, reschedule it, mark it complete or cancel it. Times use mainland Spain local time. No reminders are sent. Details shows the contact history and the suitability control. Previously marked calls count as one earlier call with no invented timestamp.
+Viewing booked under Log call records both. Update records a viewing, messages, a promised callback or a refusal without a call. Add to iCloud Calendar downloads a 30-minute .ics event. Choose your iCloud calendar on import. Changes in Flat Radar do not sync back to imported events. The calendar button can schedule a viewing without a call, reschedule it, mark it complete or cancel it. Times use mainland Spain local time. No reminders are sent. Details shows the contact history and the suitability control. Previously marked calls count as one earlier call with no invented timestamp.
  Details stores dated comments, phone numbers and photos. Copy portal photos tries to save images to the local database. Access depends on the portal. Paste an image or upload JPEG, PNG or WebP if direct access fails. Remote previews contact the original image host.
 
 ## Personal data and sync

@@ -142,7 +142,7 @@ async function connect(){
   const data=await getWorkspace(true)
   const rows=await decode(data)
   connected=true;rev=data.revision;all=rows
-  tab=0;selected=''
+  tab=0;sub=0;selected=''
   controls();draw()
  }catch(e){
   forget();all=previous;controls();render();status('Local only · '+e.message,true);throw e
@@ -157,7 +157,7 @@ async function importLocal(){
  const compare=x=>JSON.stringify(x,(k,v)=>{
   if(['firstSeen','prices'].includes(k))return undefined
   if(k==='activity'&&!v.length)return undefined
-  if(['callback','viewing','declined','todo','legacyCall'].includes(k)&&!v)return undefined
+  if(['touched','callback','viewing','declined','todo','legacyCall'].includes(k)&&!v)return undefined
   return v
  })
  const pristine=new Map(listings.map(x=>[x.url,compare(fresh(x))]))

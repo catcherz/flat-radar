@@ -127,6 +127,20 @@ article .amenities label{font-size:11px;padding-left:5px;gap:0}
 article .amenities select{font-size:12px;max-width:106px}
 #eventDialog{padding:17px}
 }
+article footer{flex-wrap:wrap}.decide button.primary{background:var(--g);color:white}.decide button[data-action=queue]{white-space:nowrap;flex:1.35}.decide button[data-action=queue].queued{background:#ffefd0;color:#804b0d}
+#quickTabs,.divider{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#quickTabs:not(:empty){margin:16px 0}
+#quickTabs button{border-radius:24px;padding:8px 13px;font-size:13px;min-height:38px}
+#quickTabs [aria-pressed=true]{background:var(--g);color:white}
+.divider{grid-column:1/-1;font-size:17px}
+.divider:after{content:"";height:1px;background:#d3e2dd;flex:1}
+.divider span{background:#e2ebe8;font-size:12px;padding:4px 10px;border-radius:20px}
+.divider:first-child span{background:#e6f6bf;color:#35571d}
+.divider:not(:first-child){margin-top:12px}
+article:has(.facts .new){border-color:#bcd8ad}
+.waiting,.talk{padding:9px 12px;color:#805013;background:#fff3dc;border-radius:10px;font-size:14px}
+.talk{color:#12654f;background:#e2f5ee}
+@media(max-width:760px){aside nav{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}aside nav button{min-width:0;width:100%;padding:7px 0;flex-direction:column;justify-content:center;gap:4px;font-size:11px}aside nav span{display:none}#quickTabs{gap:5px}#quickTabs button{font-size:12px;padding:7px 9px}}
 </style>
 <aside>
 <div class="brand"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H3Z"/><circle cx="12" cy="14" r="4"/><path d="m12 14 5-5"/></svg>Flat Radar</div>
@@ -149,17 +163,18 @@ article .amenities select{font-size:12px;max-width:106px}
 <path stroke="#265e58" stroke-width="5" stroke-dasharray="5 7" d="M164 86h31M164 99h31M236 82h31M236 95h31M285 94h22"/>
 <path fill="#195e54" d="M213 59h2v10h-2M327 112l12-64 12 64M351 112l10-45 10 45M125 112l9-38 9 38"/>
 </svg>
-<strong>Oviedo & Gijón</strong><p>2+ bedrooms · Up to €1,000 per month</p></section>
-<div class="tools">
+<strong>Asturias</strong><p>2+ bedrooms · Up to €1,000 per month</p></section>
+<div id="quickTabs"></div><div class="tools">
 <input type="search" id="q" aria-label="Search" placeholder="Search rentals & notes">
-<select id="city" aria-label="City"><option value="">Both cities</option><option value="0">Oviedo</option><option value="1">Gijón</option></select>
+<select id="city" aria-label="City"><option value="">All cities</option><option value="0">Oviedo</option><option value="1">Gijón</option></select>
+<select aria-label="Activity and suitability" id="statusFilter"><option value="">All statuses</option><option value="1">Saved</option><option value="4">Messaged</option><option value="5">Called</option><option value="2">Contacted</option><option value="6">Suitable</option><option value="8">Unreviewed</option></select>
 <select id="price" aria-label="Rent"></select>
 <select id="rooms" aria-label="Bedrooms"><option value="2">2+ bedrooms</option><option value="3">3+ bedrooms</option><option value="4">4+ bedrooms</option></select>
 <select id="parking" aria-label="Parking"></select><select id="furniture" aria-label="Furniture"></select><select id="source" aria-label="Source"><option value="">Both sites</option><option>Idealista</option><option>Fotocasa</option></select>
 </div>
 <div class="row spread"><b id="count"></b><label><input id="limit" type="checkbox"> Hide seasonal and student rentals</label>
 <select id="sort" aria-label="Sort by"><option>Newest first</option><option>Lowest rent</option><option>Largest area</option></select></div>
-<p style="margin-top:12px;font-size:13px">Use <b>Log call</b> for each attempt. The calendar schedules a viewing without logging a call.</p><div id="scopeHint" hidden><b>Budget review</b>2+ bedrooms · €1,001–€1,100 per month. Choose Suitable to move a rental to Active or Not suitable to decline it.</div><div id="notice" role="alert"></div><div id="grid"></div>
+<p style="margin-top:12px;font-size:13px">Use <b>Update</b> for messages and <b>Log call</b> for each call attempt.</p><div id="scopeHint" hidden><b>Budget review</b>2+ bedrooms · €1,001–€1,100 per month. Choose Suitable to move a rental to Active or Not suitable to decline it.</div><div id="notice" role="alert"></div><div id="grid"></div>
 <p style="margin-top:20px">Check availability and rental terms on the original listing. Sign in to share listings, comments, photos and decisions with the other member.</p>
 <div class="row backup"><button id="backup">Export backup</button><button id="restore">Import backup</button><input id="file" type="file" accept=".json" hidden></div></main>
 <dialog id="auth"><div class="row spread"><h2>Shared rentals</h2><button id="cancelAuth" aria-label="Close">✕</button></div>
@@ -172,7 +187,7 @@ article .amenities select{font-size:12px;max-width:106px}
 <label>Idealista or Fotocasa URL<input type="url" id="address" required placeholder="https://…"></label>
 <p>Save a link now or fill in the details below. Missing information stays marked as unknown.</p>
 <label>Street or title<input id="street" maxlength="160"></label>
-<label>City<select id="town"><option value="">Unknown</option><option value="0">Oviedo</option><option value="1">Gijón</option></select></label>
+<label>City or town<input id="town" list="places" maxlength="90" placeholder="Detect automatically"><datalist id="places"></datalist></label>
 <div class="row"><label>Rent (€)<input type="number" id="cost" min="1" max="1100"></label><label>Bedrooms<input type="number" id="beds" min="2" max="30"></label><label>Area (m²)<input id="size" type="number" min="1"></label></div>
 <label>Rental terms<textarea id="terms" placeholder="Paste text from the listing to check the rental period, furniture and parking."></textarea></label>
 <p role="status"></p><button class="primary" id="saveLink">Save listing</button>
@@ -182,6 +197,7 @@ article .amenities select{font-size:12px;max-width:106px}
 <p id="eventProperty"></p><div id="eventPhones"></div>
 <form id="eventForm">
 <label id="kindWrap">Outcome<select id="eventKind"></select></label>
+<label id="reasonWrap" hidden>Reason<select id="reason"><option value="">Choose a reason</option><option>Already rented</option><option>Profile doesn’t match</option><option>Reserved</option><option>Income requirements</option><option>Pets not allowed</option><option>Other</option><option>No reason given</option></select></label>
 <p id="eventHelp"></p>
 <label id="whenWrap"><span id="timeLabel"></span><input id="when" type="datetime-local"></label>
 <label>Note (optional)<textarea id="eventNote" rows="2" maxlength="2000" placeholder="What happened?"></textarea></label>
@@ -204,7 +220,7 @@ article .amenities select{font-size:12px;max-width:106px}
 <dialog id="viewer"><button id="closePhoto">Close</button><img id="large" alt="Rental photo"></dialog>
 <dialog id="importer"><div class="row spread"><h2>Import listings</h2><button id="close" aria-label="Close">✕</button></div>
 <p>Open Fotocasa · Most recent, your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
-<div id="searches"></div><p>Only Oviedo and Gijón are imported, up to €1,100 with at least two bedrooms. Rents above €1,000 go to Budget review for review. Matching links keep your notes.</p>
+<div id="searches"></div><p>Import rentals from your search area, up to €1,100 with at least two bedrooms. Rents above €1,000 go to Budget review for review. Matching links keep your notes.</p>
 <textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
-<script src="listings.js?v=5.0.0"></script><script src="parser.js?v=5.0.0"></script><script src="cloud.js?v=5.0.0"></script><script src="app.js?v=5.0.0"></script>
+<script src="listings.js?v=6.0.0"></script><script src="parser.js?v=6.0.0"></script><script src="cloud.js?v=6.0.0"></script><script src="app.js?v=6.0.0"></script>
 </html>

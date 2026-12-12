@@ -1,5 +1,21 @@
+const localTowns='Oviedo|Gijón|Avilés|Siero|Lugones|Pola de Siero|La Fresneda|El Berrón|Colloto|Noreña|Llanera|Posada de Llanera|Lugo de Llanera|Soto de Llanera|Corvera de Asturias|Las Vegas|Los Campos|Trasona|Castrillón|Salinas|Piedras Blancas|Soto del Barco|Carreño|Candás|Gozón|Luanco|Villaviciosa|Quintueles|Quintes|Argüero|Villaverde|Sariego|Bimenes|Nava|Langreo|La Felguera|Sama|Mieres|San Martín del Rey Aurelio|Sotrondio|El Entrego|Grado|Las Regueras|Morcín|Ribera de Arriba|Riosa|Santo Adriano|Pravia|Muros de Nalón|Cudillero|Llanes|Ribadesella|Colunga|Caravia|Parres|Cangas de Onís|Arriondas|Cangas del Narcea|Grau|Valdés|Luarca|Navia|Tapia de Casariego|Pola de Lena|Lena|Aller|Laviana|Pola de Laviana|Quirós|Teverga|Proaza|Salas|Tineo|Cabrales|Castropol|Coaña|El Franco|Vegadeo|Taramundi|Piloña|Infiesto|Cabranes|San Claudio|La Corredoria|La Manjoya|La Florida|La Fresneda de Siero'.split('|')
+function townKey(t){return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-_]+/g,' ').trim()}
+function detectTown(url,title){
+ const lookup=t=>localTowns.find(n=>townKey(n)===townKey(t))
+ if(url.includes('fotocasa.es/')){
+  const slug=url.split('/')[6]
+  const city=lookup(slug.replace(/-asturias$/,''))
+  if(city)return city
+ }
+ const parts=title.split(/,| · | - |\s+(?:en|in)\s+/i).reverse()
+ for(const piece of parts){
+  const city=lookup(piece.replace(/\s*\(Asturias\)$/i,''))
+  if(city)return city
+ }
+ return ''
+}
 function rentalKey(url){
- const match=url.match(/^https:\/\/www\.fotocasa\.es\/(?:en\/rental\/home|es\/alquiler\/vivienda)\/(oviedo|gijon)\/[^/?#]+\/(\d+)\/d$/)
+ const match=url.match(/^https:\/\/www\.fotocasa\.es\/(?:en\/rental\/home|es\/alquiler\/vivienda)\/([a-z0-9-]+)\/[^/?#]+\/(\d+)\/d$/)
  return match?'fotocasa:'+match[1]+':'+match[2]:url
 }
 function parseListings(root,base=''){
@@ -9,7 +25,7 @@ function parseListings(root,base=''){
     try{u=new URL(a.getAttribute('href'),base||(/^\/(?:en\/rental|es\/alquiler)\//.test(a.getAttribute('href'))?'https://www.fotocasa.es/':'https://www.idealista.com/'))}catch{continue}
     if(u.hostname.endsWith('idealista.com'))u.pathname=u.pathname.replace(/^\/en\/inmueble\//,'/inmueble/')
     const ideal=/^(www\.)?idealista\.com$/.test(u.hostname)&&/^\/inmueble\/\d+\/?$/.test(u.pathname)
-    const foto=/^(www\.)?fotocasa\.es$/.test(u.hostname)&&/^\/(?:es\/alquiler\/vivienda|en\/rental\/home)\/(oviedo|gijon)\/[^/]+\/\d+\/d\/?$/.test(u.pathname)
+    const foto=/^(www\.)?fotocasa\.es$/.test(u.hostname)&&/^\/(?:es\/alquiler\/vivienda|en\/rental\/home)\/([a-z0-9-]+)\/[^/]+\/\d+\/d\/?$/.test(u.pathname)
     if(!ideal&&!foto)continue
     const url='https://www.'+(ideal?'idealista.com':'fotocasa.es')+u.pathname.replace(/\/?$/,ideal?'/':'')
     const title=(a.getAttribute('title')||a.textContent).trim().replace(/\s+/g,' ').replace(/^(piso|ático|apartamento|dúplex) (de alquiler )?en /i,'')
@@ -30,11 +46,11 @@ function parseListings(root,base=''){
       if(foto&&prices.length>1&&box.querySelectorAll('h3').length<=1&&prices.every(m=>m[0]===prices[0][0]))prices.length=1
       if(prices.length>1||/\bventa\b/i.test(title))break
       const price=Number((prices[0][1]||prices[0][2]).replace(/[.,]/g,''))
-      const city=(u.pathname+' '+title+' '+t).match(/\b(oviedo|gij[oó]n)\b/i)
-      if(!city||!price||price>1100||+rooms[1]<2)break
+      const town=detectTown(url,title)
+      if(!price||price>1100||+rooms[1]<2)break
       const info=classify(t+(foto?' '+u.pathname.split('/').filter(Boolean).at(-3).replaceAll('-',' '):'')),limited=!!info.reasons.length
       const portalPhones=Array.from(box.querySelectorAll('a[href^="tel:"]'),link=>link.getAttribute('href').slice(4).replace(/[ ().-]/g,'')).filter(v=>/^(?:\+34)?[6789]\d{8}$/.test(v))
-      found.set(rentalKey(url),{url,title,...info,images:pictures(box),portalPhones,c:+(!/^oviedo$/i.test(city[1])),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),limited,tag:limited?'Check rental terms':'',seen:new Date().toLocaleDateString('sv-SE')})
+      found.set(rentalKey(url),{url,title,...info,images:pictures(box),portalPhones,town,c:localTowns.slice(0,2).indexOf(town),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),limited,tag:limited?'Check rental terms':'',seen:new Date().toLocaleDateString('sv-SE')})
       break
     }
   }
