@@ -25,7 +25,7 @@ const validPhone=v=>typeof v==='string'&&/^\+?\d{7,15}$/.test(v)
 const validImage=v=>typeof v==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/]+=*$/.test(v)
 const validURL=v=>/^https:\/\/www\.(idealista\.com\/inmueble\/\d+\/|fotocasa\.es\/es\/alquiler\/vivienda\/(oviedo|gijon)\/[^/?#]+\/\d+\/d)$/.test(v)
 function check(x){
- if(!validURL(x.url)||![-1,0,1].includes(x.c)||typeof x.title!=='string'||!Number.isInteger(x.rooms)||(x.rooms<2&&x.rooms!==0)||!Number.isFinite(x.price)||x.price<0||x.price>1000||!Number.isFinite(x.area)||!/^\d{4}-\d\d-\d\d$/.test(x.seen))throw Error('Invalid rental data')
+ if(typeof x.url!=='string'||!validURL(x.url)||![-1,0,1].includes(x.c)||typeof x.title!=='string'||!Number.isInteger(x.rooms)||(x.rooms<2&&x.rooms!==0)||!Number.isFinite(x.price)||x.price<0||x.price>1000||!Number.isFinite(x.area)||!/^\d{4}-\d\d-\d\d$/.test(x.seen))throw Error('Invalid rental data')
  return x
 }
 function enrich(x){
@@ -56,6 +56,10 @@ function openDB(){
  })
 }
 function update(fn){
+ if(cloud.active)return cloud.update(fn)
+ return localUpdate(fn)
+}
+function localUpdate(fn){
  return new Promise((resolve,reject)=>{
   const tx=db.transaction('rentals','readwrite'),store=tx.objectStore('rentals'),q=store.getAll()
   let rows,problem
@@ -67,7 +71,7 @@ function update(fn){
    }catch(e){problem=e;tx.abort()}
   }
   tx.onabort=()=>reject(problem||tx.error)
-  tx.oncomplete=()=>{all=rows;resolve()}
+  tx.oncomplete=()=>{if(!cloud.active)all=rows;resolve()}
  }).then(()=>{render();if($('#detail').open)detail()})
 }
 function change(url,fn){
@@ -92,7 +96,7 @@ function matches(x,i){
 function render(){
  $('nav').innerHTML=[0,9,7,6,1,2,4,5,8,3].map(i=>'<button data-tab="'+i+'" class="'+(tab===i?'active':'')+'">'+icon(paths[i])+labels[i]+'<span>'+all.filter(x=>matches(x,i)).length+'</span></button>').join('')
  const latest=all.map(x=>x.seen).sort().pop()
- $('#date').textContent='Last import · '+latest.split('-').reverse().join('.')+' · Local database'+(extension?' · Chrome':'')
+ $('#date').textContent='Last import · '+latest.split('-').reverse().join('.')+(cloud.active?' · Private cloud':' · Local database')+(extension?' · Chrome':'')
  const rows=all.filter(x=>matches(x,tab)&&Object.keys(fields).every(k=>!$('#'+k).value||$('#'+k).value===(x[k]||'unknown'))&&($('#city').value===''||x.c===+$('#city').value)&&(x.rooms>=+$('#rooms').value||(!x.rooms&&$('#rooms').value==='2'))&&x.price<=+$('#price').value&&(!$('#source').value||source(x)===$('#source').value)&&(!$('#limit').checked||!x.limited)&&norm([x.title,x.zone,cities[x.c],...x.phones,...x.comments.map(n=>n.text)].join(' ')).includes(norm($('#q').value.trim())))
  rows.sort([(a,b)=>b.seen.localeCompare(a.seen)||listings.findIndex(v=>v.url===a.url)-listings.findIndex(v=>v.url===b.url),(a,b)=>a.price-b.price,(a,b)=>b.area-a.area][$('#sort').selectedIndex])
  $('#count').textContent=rows.length+' '+(rows.length===1?'rental':'rentals')
@@ -241,8 +245,8 @@ async function start(){
    else if(extra[x.url]===x&&x.seen>map.get(x.url).seen)put(fresh(x,map.get(x.url)))
   }
  })
- if(extension)chrome.storage.onChanged.addListener(changes=>merge(Object.values(changes).map(c=>c.newValue).filter(Boolean)))
- window.addEventListener('focus',()=>{if(!$('#detail').open)update(()=>{})})
+ if(extension)chrome.storage.onChanged.addListener(changes=>localUpdate((map,put)=>{for(const {newValue:x} of Object.values(changes))if(x)put(fresh(x,map.get(x.url)))}))
+ window.addEventListener('focus',()=>{if(!document.querySelector('dialog[open]'))update(()=>{})})
 }
 $('#validation').onclick=async e=>{
  const decision=e.target.dataset.decision
@@ -361,7 +365,7 @@ $('#detail').addEventListener('paste',async e=>{
  await change(url,x=>x.photos.push(...photos))
 })
 
-start().catch(e=>{
+start().then(()=>cloud.init()).catch(e=>{
  all=listings.map(x=>fresh(x))
  render()
  $('#notice').textContent='Read-only preview. Local database unavailable. Open in a regular Chrome window with storage enabled. '+e.message

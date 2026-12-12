@@ -1,11 +1,11 @@
 const assert=require('node:assert/strict'),fs=require('fs')
-const nodes={},document={addEventListener(){},querySelector:s=>nodes[s]??={addEventListener(){},value:'',selectedIndex:0},querySelectorAll:()=>[],createTreeWalker:box=>({nextNode(){this.currentNode={nodeValue:box.text};return box.text&&!this.used++},used:0})},window={addEventListener(){}},confirm=()=>true
+const cloud={active:false},nodes={},document={addEventListener(){},querySelector:s=>nodes[s]??={addEventListener(){},value:'',selectedIndex:0},querySelectorAll:()=>[],createTreeWalker:box=>({nextNode(){this.currentNode={nodeValue:box.text};return box.text&&!this.used++},used:0})},window={addEventListener(){}},confirm=()=>true
 let disk=new Map()
 const mock={transaction(){
  const tx={objectStore:()=>({getAll(){const q={result:structuredClone([...disk.values()])};queueMicrotask(()=>{q.onsuccess();tx.oncomplete()});return q},put(x){disk.set(x.url,structuredClone(x))}})}
  return tx
 }}
-eval(['listings','parser','app'].map(n=>fs.readFileSync(n+'.js','utf8')).join('\n').split('start().catch')[0]+`
+eval(['listings','parser','app'].map(n=>fs.readFileSync(n+'.js','utf8')).join('\n').split('start().then')[0]+`
 ;(async()=>{
 db=mock
 $('#price').value=1000;$('#rooms').value='2'

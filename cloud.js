@@ -1,0 +1,198 @@
+const cloud=(()=>{
+const base='https://iygphohniccxjkdnnipw.supabase.co',key='sb_publishable_0c7JOyMFQI4cV9QX50FQnw_hduAz8Z9'
+const sessionKey='flat-radar-session-v1'
+let auth=null,connected=false,rev=0,queue=Promise.resolve(),pending=0
+let picturesById=new Map(),idsByData=new Map()
+function status(msg,bad=false){
+ $('#syncState').textContent=msg
+ $('#syncState').className=bad?'error':''
+}
+function controls(){
+ $('#login').hidden=connected
+ $('#login').disabled=false
+ for(const sel of ['#syncNow','#logout','#move'])$(sel).hidden=!connected
+}
+async function request(path,method='GET',body,prefer){
+ const headers={apikey:key,'Content-Type':'application/json'}
+ if(prefer)headers.Prefer=prefer
+ if(auth&& !path.startsWith('/auth/v1/token'))headers.Authorization='Bearer '+auth.access_token
+ const r=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(45000)})
+ const text=await r.text()
+ if(!r.ok){
+  if(path.includes('grant_type=password'))throw Error(r.status===429?'Too many attempts. Try later.':'Could not sign in. Check your Job Radar email and password.')
+  if(r.status===401||path.includes('grant_type=refresh_token'))throw Error('Session expired. Sign out and sign in again.')
+  if(r.status===403)throw Error('No Flat Radar access for this account.')
+  throw Error('Supabase request failed ('+r.status+'). Try Sync now.')
+ }
+ return text?JSON.parse(text):null
+}
+function remember(data){
+ auth={access_token:data.access_token,refresh_token:data.refresh_token,expires_at:data.expires_at||Date.now()/1000+data.expires_in}
+ try{sessionStorage.setItem(sessionKey,JSON.stringify(auth))}catch{}
+}
+async function refresh(){
+ if(auth.expires_at<Date.now()/1000+90)remember(await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:auth.refresh_token}))
+}
+async function hash(data){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data))
+ return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+}
+async function storePhoto(data){
+ if(idsByData.has(data))return idsByData.get(data)
+ if(!validImage(data))throw Error('Unsupported photo.')
+ const digest=await hash(data)
+ await request('/rest/v1/flat_photos?on_conflict=owner,digest','POST',{digest,image:data},'resolution=ignore-duplicates,return=minimal')
+ picturesById.set(digest,data);idsByData.set(data,digest)
+ return digest
+}
+async function readPhotoById(id){
+ if(!/^[a-f0-9]{64}$/.test(id))throw Error('Invalid photo ID.')
+ if(picturesById.has(id))return picturesById.get(id)
+ const [row]=await request('/rest/v1/flat_photos?select=image&digest=eq.'+id)
+ if(!row||!validImage(row.image)||await hash(row.image)!==id)throw Error('A cloud photo could not be verified. Try Sync now.')
+ picturesById.set(id,row.image);idsByData.set(row.image,id)
+ return row.image
+}
+async function getWorkspace(full){
+ const rows=await request('/rest/v1/flat_radar?select=revision'+(full?',rentals':''))
+ if(rows.length!==1)throw Error('This account has no private Flat Radar workspace.')
+ return rows[0]
+}
+async function decode(data){
+ const rows=[]
+ for(const x of data.rentals){
+  const photos=[]
+  for(const id of x.photos)photos.push(await readPhotoById(id))
+  rows.push({...x,photos})
+ }
+ const saved=validateBackup({version:2,rows})
+ const urls=new Set(saved.map(x=>x.url))
+ return [...saved,...listings.filter(x=>!urls.has(x.url)).map(x=>fresh(x))]
+}
+function draw(){
+ render()
+ if($('#detail').open&&record())detail()
+ $('#notice').textContent=''
+ $('#feedback').textContent=''
+ status((rev?'Synced':'Cloud ready')+' · '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+(rev?'':' · Import local data to bring over your changes'))
+}
+async function pull(force=false){
+ await refresh()
+ if(!force&&(await getWorkspace(false)).revision===rev){if($('#syncState').className==='error')status('Connected · Check any failed changes');return}
+ const data=await getWorkspace(true)
+ const rows=await decode(data)
+ rev=data.revision;all=rows
+ const keep=new Set(data.rentals.flatMap(x=>x.photos))
+ for(const [id,value] of picturesById)if(!keep.has(id)){picturesById.delete(id);idsByData.delete(value)}
+ draw()
+}
+async function write(fn){
+ await refresh()
+ const map=new Map(structuredClone(all).map(x=>[x.url,x]))
+ let dirty=false
+ fn(map,x=>{map.set(x.url,x);dirty=true})
+ if(!dirty){await pull();return}
+ status('Saving to Supabase…')
+ const rows=[...map.values()],rentals=[]
+ for(const x of rows){
+  const photos=[]
+  for(const data of x.photos)photos.push(await storePhoto(data))
+  rentals.push({...x,photos})
+ }
+ const result=await request('/rest/v1/flat_radar?revision=eq.'+rev+'&select=revision','PATCH',{revision:rev+1,rentals},'return=representation')
+ if(!result.length){
+  await pull(true)
+  throw Error('Another device saved changes. The latest version is open. Please repeat your last edit.')
+ }
+ rev=result[0].revision
+ const keep=new Set(rentals.flatMap(x=>x.photos))
+ for(const [id,value] of picturesById)if(!keep.has(id)){picturesById.delete(id);idsByData.delete(value)}
+ all=rows;draw()
+}
+function run(task){
+ pending++
+ const job=queue.then(task).catch(err=>{
+  status('Not saved · '+err.message,true)
+  render()
+  throw err
+ }).finally(()=>pending--)
+ queue=job.catch(()=>{})
+ return job
+}
+function forget(){
+ auth=null;connected=false;rev=0
+ picturesById.clear();idsByData.clear()
+ try{sessionStorage.removeItem(sessionKey)}catch{}
+}
+async function connect(){
+ status('Opening private workspace…')
+ $('#login').disabled=true
+ const previous=all
+ try{
+  await refresh()
+  const data=await getWorkspace(true)
+  const rows=await decode(data)
+  connected=true;rev=data.revision;all=rows
+  tab=0;selected=''
+  controls();draw()
+ }catch(e){
+  forget();all=previous;controls();render();status('Local only · '+e.message,true);throw e
+ }
+}
+async function importLocal(){
+ const local=await new Promise((resolve,reject)=>{
+  const q=db.transaction('rentals').objectStore('rentals').getAll()
+  q.onsuccess=()=>resolve(q.result)
+  q.onerror=()=>reject(q.error)
+ })
+ const pristine=new Map(listings.map(x=>[x.url,JSON.stringify(fresh(x))]))
+ const changed=local.filter(x=>JSON.stringify(x)!==pristine.get(x.url))
+ if(!changed.length){status('No local changes to import.');return}
+ if(!confirm('Upload '+changed.length+' local rentals with notes, contact details and photos to this account? This replaces matching cloud records. Other rentals stay unchanged.'))return
+ await write((map,put)=>changed.forEach(put))
+}
+function poll(){
+ if(connected&&!pending&&!document.hidden&&!document.querySelector('dialog[open]'))run(()=>pull()).catch(()=>{})
+}
+async function init(){
+ controls()
+ $('#login').onclick=()=>{$('#loginError').textContent='';$('#auth').showModal()}
+ $('#cancelAuth').onclick=()=>$('#auth').close()
+ $('#auth').onclose=()=>{$('#password').value=''}
+ $('#credentials').onsubmit=async e=>{
+  e.preventDefault()
+  $('#submitLogin').disabled=true
+  $('#loginError').textContent='Signing in…'
+  try{
+   const data=await request('/auth/v1/token?grant_type=password','POST',{email:$('#email').value.trim(),password:$('#password').value})
+   if(!$('#auth').open)return
+   remember(data)
+   await connect()
+   $('#auth').close()
+  }catch(e){$('#loginError').textContent=e.message}
+  finally{$('#password').value='';$('#submitLogin').disabled=false}
+ }
+ $('#syncNow').onclick=()=>run(()=>pull(true))
+ $('#move').onclick=()=>run(importLocal)
+ $('#logout').onclick=async()=>{
+  if(pending){status('Wait for the current sync to finish.');return}
+  $('body').inert=true
+  status('Signing out…')
+  await request('/auth/v1/logout?scope=local','POST').catch(()=>{})
+  forget()
+  location.reload()
+ }
+ window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=''}})
+ document.addEventListener('visibilitychange',poll)
+ setInterval(poll,30000)
+ try{
+  const saved=sessionStorage.getItem(sessionKey)
+  if(saved){
+   auth=JSON.parse(saved)
+   $('main').inert=true
+   try{await connect()}finally{$('main').inert=false}
+  }
+ }catch(e){forget();controls();status('Local only · '+e.message,true)}
+}
+return {init,get active(){return connected},update:fn=>run(()=>write(fn))}
+})()
