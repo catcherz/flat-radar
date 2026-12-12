@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "Flat Radar \u00b7 Asturias",
+  "version": "3.0",
+  "permissions": [
+    "storage"
+  ],
+  "action": {
+    "default_title": "Open Flat Radar"
+  },
+  "background": {
+    "service_worker": "open.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.idealista.com/alquiler-viviendas/oviedo-asturias/*",
+        "https://www.idealista.com/alquiler-viviendas/gijon-asturias/*",
+        "https://www.fotocasa.es/es/alquiler/viviendas/oviedo/*",
+        "https://www.fotocasa.es/es/alquiler/viviendas/gijon/*"
+      ],
+      "js": [
+        "parser.js",
+        "collect.js"
+      ]
+    }
+  ],
+  "host_permissions": [
+    "https://www.idealista.com/*",
+    "https://www.fotocasa.es/*",
+    "https://static.fotocasa.es/*",
+    "https://img1.idealista.com/*",
+    "https://img2.idealista.com/*",
+    "https://img3.idealista.com/*",
+    "https://img4.idealista.com/*"
+  ]
+}

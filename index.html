@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flat Radar · Asturias</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173338;background:#f3f7f6;font:15px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif;--g:#126b59;--line:#dce6e3}
+aside{background:white;border-right:1px solid var(--line);position:fixed;inset:0 auto 0 0;width:250px;padding:32px 20px;overflow:auto}
+.brand,.row,header,nav button,footer,.facts,.tools{display:flex;align-items:center;gap:10px}
+.brand{font-size:23px;font-weight:720;letter-spacing:-.8px;margin:0 6px 40px}
+svg{width:19px;height:19px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.brand svg{width:40px;height:40px;background:var(--g);color:white;padding:7px;border-radius:13px}
+button,input,select,.go{font:inherit;font-size:14px;color:inherit;background:white;border:1px solid var(--line);border-radius:10px;padding:10px 13px;min-height:42px}
+button,select,a{cursor:pointer}button,.go{font-weight:600}a{color:var(--g);text-decoration:none}a:hover{text-decoration:underline}
+button:hover,select:hover{border-color:#86bdae}button.active{background:#e5f4ed;color:var(--g)}
+nav button{width:100%;border-color:transparent;margin:3px 0;text-align:left}nav span{margin-left:auto;font-size:13px}
+h4{font-size:11px;letter-spacing:1.4px;color:#617776;margin:28px 8px 12px}
+aside .row{justify-content:space-between;margin:12px 8px;font-size:14px}aside a{font-size:13px}
+main{margin-left:250px;padding:36px 4vw 70px;max-width:1300px}
+header,footer,.spread{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:32px;letter-spacing:-1px}h2{font-size:20px;letter-spacing:-.5px;line-height:1.25}
+small,p,.facts{font-size:14px;color:#587071}.go,.primary{color:white;background:var(--g);border-color:transparent}.go:hover,.primary:hover{background:#095445;text-decoration:none}
+.hero{background:#deeee7;border-radius:20px;margin-top:24px;padding:23px 26px;position:relative;overflow:hidden}
+.hero svg{position:absolute;height:100%;width:43%;right:0;bottom:0;stroke:none}
+.hero strong{font-size:24px;letter-spacing:-.6px;position:relative}.hero p{position:relative;color:#356558;margin-top:4px}
+.tools{flex-wrap:wrap;margin:22px 0 14px}.tools input{flex:1;min-width:145px;width:150px}
+label{font-size:14px;cursor:pointer}input[type=checkbox]{accent-color:var(--g);vertical-align:middle;width:16px;height:16px}
+#grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:15px}
+article,dialog,.empty{background:white;border:1px solid var(--line);border-radius:18px;padding:21px;box-shadow:0 3px 8px #18352d05}
+article{display:flex;flex-direction:column;gap:13px;min-width:0}article h2{overflow-wrap:anywhere;margin-bottom:4px}
+.badge,.tag{font-size:12px;font-weight:650;border-radius:7px;padding:4px 8px;background:#eff4f3;color:#4f6864}
+.i{background:#e7f6bc;color:#365517}.f{background:#e6efff;color:#285594}.warn{background:#fff2d6;color:#845809}
+.price{font-size:25px;letter-spacing:-.8px}.price small{font-weight:400;letter-spacing:0}
+footer{padding-top:15px;border-top:1px solid var(--line);margin-top:auto}footer button{padding:9px}footer .go{margin-left:auto}
+.facts{flex-wrap:wrap}.facts svg{margin-right:4px}.empty{grid-column:1/-1}
+dialog{max-width:min(470px,94vw);color:inherit}dialog::backdrop{background:#102e3466}dialog p{margin:16px 0}textarea{width:100%;padding:14px;border:1px dashed var(--g);border-radius:10px;font:inherit}
+@media(max-width:1080px){aside{width:210px;padding:25px 12px}main{margin-left:210px;padding:26px 3vw}#grid{grid-template-columns:1fr}}
+@media(max-width:760px){aside{position:static;width:auto;padding:14px}main{margin:0;padding:16px}.brand{margin:0 0 10px}nav{display:flex;flex-wrap:wrap}nav button{width:auto;padding:7px;gap:5px;font-size:13px}aside h4,aside .sources{display:none}.brand svg{width:32px;height:32px}h1{font-size:24px}header{flex-wrap:wrap}.hero{padding:16px}.hero strong{font-size:20px}.hero svg{opacity:.22}.tools>*{flex:1}article{padding:16px}.spread{flex-wrap:wrap}}
+
+[hidden]{display:none!important}.backup{margin-top:14px;flex-wrap:wrap}
+#detail{width:560px;max-width:95vw;max-height:90dvh;padding:24px}
+#detail h3{margin:18px 0 10px;font-size:16px}
+#summary p,#history p{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#history section{padding:12px;background:#f3f7f6;border-radius:12px;margin-top:12px}
+#history small{font-size:12px}#phone{flex:1;min-width:0}#numbers .row{margin-bottom:6px}
+#gallery{display:flex;gap:8px;overflow:auto}#gallery img{width:108px;height:80px;object-fit:cover;border-radius:8px;display:block}
+#gallery button{padding:3px;display:block;margin:4px auto;font-size:12px;min-height:28px}
+#viewer{max-width:96vw}#large{display:block;max-height:76vh;max-width:85vw;margin-top:10px}
+#notice,#feedback{color:#993d2b;font-size:14px;overflow-wrap:anywhere}
+#notice:not(:empty){padding:12px;background:#fff2d6}
+.controls,.quick,footer{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.controls{margin-top:auto}.controls button,.controls select,.quick button{min-height:35px;font-size:13px;padding:7px 10px}
+.controls select{flex:1;min-width:110px}.controls .yes{background:#e5f4ed;color:#126b59}.controls .no{background:#fcece7;color:#9e3f2a}
+footer{margin-top:0}footer button,footer .go{font-size:13px;padding:8px}
+.quick{font-size:13px;color:#57706b;overflow-wrap:anywhere}
+.quick img{width:60px;height:45px;object-fit:cover;border-radius:8px;vertical-align:middle}
+.quick button.preview{padding:0;border:0}
+#detail .row.spread{flex-wrap:nowrap}#name{min-width:0}
+@media(max-width:450px){article{gap:10px}footer{gap:5px}footer button,footer .go{padding:7px}footer .go{margin-left:0}#detail{padding:15px}}
+
+#linkForm label{display:block;flex:1;min-width:0;margin:10px 0}
+#linkForm input,#linkForm select,#linkForm textarea{display:block;width:100%;margin-top:5px}
+#linkDialog{width:480px}
+.amenities{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.amenities select{min-width:0;width:100%;padding:8px;font-size:13px}
+.amenities label{color:#587071;font-size:12px;min-width:0}
+.cover{height:170px;width:100%;object-fit:cover;border-radius:12px;display:block;cursor:pointer}
+#remote .row{overflow:auto}#remote img{width:108px;height:80px;object-fit:cover;cursor:pointer;border-radius:8px}
+#photoState{font-size:13px;color:#57706b;margin:8px 0}
+#validation:not(:empty),.review{background:#fff3dc;color:#75490e;border-radius:10px;padding:10px;font-size:13px}
+#validation:not(:empty){margin-top:10px}
+.review button{padding:5px;min-height:32px;font-size:13px}
+@media(max-width:760px){nav{flex-wrap:nowrap;overflow-x:auto;padding-bottom:5px}nav button{white-space:nowrap;flex:none}nav button.active{background:#c9ecdf}.tools{display:grid;grid-template-columns:1fr 1fr}.tools input{grid-column:span 2;width:100%}.tools select{min-width:0}input,textarea,select{font-size:16px}header{gap:14px}.hero{margin-top:15px}}
+</style>
+<aside>
+<div class="brand"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H3Z"/><circle cx="12" cy="14" r="4"/><path d="m12 14 5-5"/></svg>Flat Radar</div>
+<h4>MY SEARCH</h4><nav></nav>
+<div class="sources"><h4>SEARCH PORTALS</h4><div id="links"></div></div>
+</aside>
+<main>
+<header><div><h1>Rentals in Asturias</h1><p id="date"></p></div><div class="row"><button id="add">Import</button><button class="primary" id="addLink">＋ Add link</button></div></header>
+<section class="hero">
+<svg viewBox="0 0 400 112" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+<circle cx="305" cy="44" r="28" fill="#ffce88"/>
+<path fill="#afd5c4" d="M0 112 90 55 124 72 201 18 261 68 288 55 340 78 400 31V112"/>
+<path fill="#73b3a3" d="M48 112 164 62 235 85 270 70 324 92 400 59V112"/>
+<path fill="#388878" d="M98 112Q167 80 265 96T400 79V112"/>
+<g fill="#fff5da"><path d="M155 112V77l23-15 23 15v35M205 112V54h17v58M228 112V73h43v39M276 112V84l18-14 18 14v28"/></g>
+<path fill="#be694b" d="m149 78 29-20 29 20h-8l-21-14-21 14M203 54l10-31 11 31M224 73l8-13h34l9 13M271 85l23-19 23 19h-7l-16-13-16 13"/>
+<path stroke="#265e58" stroke-width="5" stroke-dasharray="5 7" d="M164 86h31M164 99h31M236 82h31M236 95h31M285 94h22"/>
+<path fill="#195e54" d="M213 59h2v10h-2M327 112l12-64 12 64M351 112l10-45 10 45M125 112l9-38 9 38"/>
+</svg>
+<strong>Oviedo & Gijón</strong><p>2+ bedrooms · Up to €1,000 per month</p></section>
+<div class="tools">
+<input type="search" id="q" aria-label="Search" placeholder="Search rentals & notes">
+<select id="city" aria-label="City"><option value="">Both cities</option><option value="0">Oviedo</option><option value="1">Gijón</option></select>
+<select id="price" aria-label="Rent"></select>
+<select id="rooms" aria-label="Bedrooms"><option value="2">2+ bedrooms</option><option value="3">3+ bedrooms</option><option value="4">4+ bedrooms</option></select>
+<select id="parking" aria-label="Parking"></select><select id="furniture" aria-label="Furniture"></select><select id="source" aria-label="Source"><option value="">Both sites</option><option>Idealista</option><option>Fotocasa</option></select>
+</div>
+<div class="row spread"><b id="count"></b><label><input id="limit" type="checkbox"> Hide seasonal and student rentals</label>
+<select id="sort" aria-label="Sort by"><option>Newest first</option><option>Lowest rent</option><option>Largest area</option></select></div>
+<p style="margin-top:12px;font-size:13px">Open <b>Details</b> to add comments, phone numbers and photos. The count shows saved comments.</p><div id="notice" role="alert"></div><div id="grid"></div>
+<p style="margin-top:20px">Check availability and rental terms on the original listing. Your records stay in this browser.</p>
+<div class="row backup"><button id="backup">Export backup</button><button id="restore">Import backup</button><input id="file" type="file" accept=".json" hidden></div></main>
+<dialog id="linkDialog"><div class="row spread"><h2>Add a rental</h2><button id="cancelLink" aria-label="Close">✕</button></div>
+<form id="linkForm">
+<label>Idealista or Fotocasa URL<input type="url" id="address" required placeholder="https://…"></label>
+<p>Save a link now or fill in the details below. Missing information stays marked as unknown.</p>
+<label>Street or title<input id="street" maxlength="160"></label>
+<label>City<select id="town"><option value="">Unknown</option><option value="0">Oviedo</option><option value="1">Gijón</option></select></label>
+<div class="row"><label>Rent (€)<input type="number" id="cost" min="1" max="1000"></label><label>Bedrooms<input type="number" id="beds" min="2" max="30"></label><label>Area (m²)<input id="size" type="number" min="1"></label></div>
+<label>Rental terms<textarea id="terms" placeholder="Paste text from the listing to check the rental period, furniture and parking."></textarea></label>
+<p role="status"></p><button class="primary" id="saveLink">Save listing</button>
+</form></dialog>
+<dialog id="detail" aria-labelledby="name">
+<div class="row spread"><h2 id="name"></h2><button id="done" aria-label="Close">✕</button></div>
+<div id="summary"></div><button id="editLink">Edit listing</button><div id="validation"></div>
+<h3>Phone numbers</h3><div id="numbers"></div>
+<form id="phoneForm" class="row"><input id="phone" type="tel" placeholder="+34 …" aria-label="Phone number" maxlength="30" required><button>Add number</button></form>
+<div class="row spread"><h3>Photos</h3><button id="upload">＋ Add photos</button></div>
+<input type="file" id="photos" accept="image/jpeg,image/png,image/webp" multiple hidden>
+<div id="gallery"></div><div id="remote"></div><div id="photoState" role="status"></div><small>JPEG, PNG or WebP · Up to 10 MB per photo</small>
+<h3>Comments</h3>
+<form id="commentForm"><textarea id="comment" rows="3" placeholder="Add a comment…" maxlength="5000" required></textarea><button class="primary">Add comment</button></form>
+<div id="feedback" role="alert"></div><div id="history"></div>
+</dialog>
+<dialog id="viewer"><button id="closePhoto">Close</button><img id="large" alt="Rental photo"></dialog>
+<dialog id="importer"><div class="row spread"><h2>Import listings</h2><button id="close" aria-label="Close">✕</button></div>
+<p>Open a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
+<div id="searches"></div><p>Only recognised rentals with at least two bedrooms up to €1,000 are saved. Matching links keep your notes.</p>
+<textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
+<script src="listings.js"></script><script src="parser.js"></script><script src="app.js"></script>
+</html>
