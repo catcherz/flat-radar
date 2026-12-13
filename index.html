@@ -157,6 +157,18 @@ article:has(.facts .new){border-color:#bcd8ad}
 .decisionRow [data-action=fake]{color:#923a32;margin-left:auto}
 .radarFlag{display:grid;gap:7px;background:#ffefeb;color:#923a32;padding:12px;border-radius:12px;overflow-wrap:anywhere}
 #advertiserInfo{overflow-wrap:anywhere}
+article .amenities{display:grid;grid-template-columns:1fr 1.24fr .87fr;gap:6px}
+article .amenities label{display:block;background:none;padding:0}
+article .amenities select{display:block;width:100%;max-width:none;min-height:42px;border:1px solid #dce7e3;border-radius:10px;margin-top:4px;padding:4px;font-weight:450}
+@media(max-width:370px){article .amenities{grid-template-columns:1fr 1fr}article .amenities label:nth-child(2){grid-column:1/-1;grid-row:2}}
+#rejectWrap{padding:0;margin:14px 0 0;border:none;min-width:0}
+#rejectWrap legend{font-weight:650;padding:0;margin-bottom:8px}
+#rejectWrap small{font-weight:400;color:#597372}
+#reasonChoices{display:flex;flex-wrap:wrap;gap:7px}
+#reasonChoices button{border-radius:24px;padding:8px 12px;font-size:13px;min-height:40px}
+#reasonChoices [aria-pressed=true]{color:#116b58;background:#e5f4ed;border-color:#519987}
+#reasonChoices [aria-pressed=true]:before{content:'✓ '}
+#reasonChoices [data-reason=Fake][aria-pressed=true]{background:#ffefeb;color:#923a32;border-color:#cb8179}
 </style>
 <aside>
 <div class="brand"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H3Z"/><circle cx="12" cy="14" r="4"/><path d="m12 14 5-5"/></svg>Flat Radar</div>
@@ -186,7 +198,7 @@ article:has(.facts .new){border-color:#bcd8ad}
 <select aria-label="Activity and suitability" id="statusFilter"><option value="">All statuses</option><option value="1">Saved</option><option value="4">Messaged</option><option value="5">Called</option><option value="2">Contacted</option><option value="6">Suitable</option><option value="8">Unreviewed</option></select>
 <select id="price" aria-label="Rent"></select>
 <select id="rooms" aria-label="Bedrooms"><option value="2">2+ bedrooms</option><option value="3">3+ bedrooms</option><option value="4">4+ bedrooms</option></select>
-<select id="parking" aria-label="Parking"></select><select id="furniture" aria-label="Furniture"></select><select id="source" aria-label="Source"><option value="">Both sites</option><option>Idealista</option><option>Fotocasa</option></select>
+<select id="parking" aria-label="Parking"></select><select id="furniture" aria-label="Furniture"></select><select id="bidet" aria-label="Bidet"></select><select id="source" aria-label="Source"><option value="">Both sites</option><option>Idealista</option><option>Fotocasa</option></select>
 </div>
 <div class="row spread"><b id="count"></b><label><input id="limit" type="checkbox"> Hide seasonal and student rentals</label>
 <select id="sort" aria-label="Sort by"><option>Newest first</option><option>Lowest rent</option><option>Largest area</option></select></div>
@@ -214,7 +226,8 @@ article:has(.facts .new){border-color:#bcd8ad}
 <form id="eventForm">
 <label id="kindWrap">Outcome<select id="eventKind"></select></label>
 <label id="reasonWrap" hidden>Reason<select id="reason"><option value="">Choose a reason</option><option>Already rented</option><option>Profile doesn’t match</option><option>Reserved</option><option>Income requirements</option><option>Pets not allowed</option><option>Other</option><option>No reason given</option></select></label>
-<p id="eventHelp"></p>
+<fieldset id="rejectWrap" hidden><legend>Reasons <small> · Select any that apply</small></legend><div id="reasonChoices"></div></fieldset>
+<p id="eventHelp" aria-live="polite"></p>
 <label id="whenWrap"><span id="timeLabel"></span><input id="when" type="datetime-local"></label>
 <label>Note (optional)<textarea id="eventNote" rows="2" maxlength="2000" placeholder="What happened?"></textarea></label>
 <div id="eventError" role="alert"></div><button id="saveEvent" class="primary">Save</button>
@@ -238,5 +251,5 @@ article:has(.facts .new){border-color:#bcd8ad}
 <p>Open Fotocasa · Most recent, your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
 <div id="searches"></div><p>Import rentals from your search area, up to €1,100 with at least two bedrooms. Rents above €1,000 go to Budget review for review. Matching links keep your notes.</p>
 <textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
-<script src="listings.js?v=6.4.0"></script><script src="parser.js?v=6.4.0"></script><script src="cloud.js?v=6.4.0"></script><script src="app.js?v=6.4.0"></script>
+<script src="listings.js?v=6.5.0"></script><script src="parser.js?v=6.5.0"></script><script src="cloud.js?v=6.5.0"></script><script src="app.js?v=6.5.0"></script>
 </html>

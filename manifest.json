@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Flat Radar \u00b7 Asturias",
-  "version": "6.4",
+  "version": "6.5",
   "permissions": [
     "storage"
   ],

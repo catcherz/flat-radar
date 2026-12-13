@@ -5,9 +5,10 @@ const paths=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M12 21 3 12C-
 const labels=['Active','Saved','Contacted','Archive','Messaged','Called','Suitable','Not suitable','Unreviewed','To validate','Budget review','Previous 1-bed']
 paths.push(paths[2],'M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4Q5 22 3 4Z','M4 12l5 5L20 6','M6 6l12 12M18 6 6 18','M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 7v5l3 2')
 paths.push(paths[8],paths[8],paths[3])
-const fields={parking:{'':'Unknown',yes:'Available',included:'Included',extra:'Extra cost',no:'No parking'},furniture:{'':'Unknown',yes:'Furnished',partial:'Partly furnished',no:'Unfurnished'}}
+const fields={parking:{'':'Unknown',yes:'Available',included:'Included',extra:'Extra cost',no:'No parking'},furniture:{'':'Unknown',yes:'Furnished',partial:'Partly furnished',no:'Unfurnished'},bidet:{'':'Unknown',yes:'Yes',no:'No'}}
+const fieldLabel=k=>k[0].toUpperCase()+k.slice(1)
 function options(key,current,filter=false){
- const name=key==='parking'?'Parking':'Furniture'
+ const name=fieldLabel(key)
  return (filter?'<option value="">'+name+'</option>':'')+Object.entries(fields[key]).map(([v,label])=>'<option value="'+(filter&&!v?'unknown':v)+'" '+(!filter&&v===current?'selected':'')+'>'+label+'</option>').join('')
 }
 for(const k of Object.keys(fields))$('#'+k).innerHTML=options(k,'',true)
@@ -36,6 +37,7 @@ function enrich(x){
  if(!x.reviewed&&x.limited)x.fit='no'
  x.parking=x.parking??info.parking
  x.furniture=x.furniture??info.furniture
+ x.bidet??=''
  x.images=[...new Set([...(x.images||[]),...(portalImages[x.url]||[])])].filter(photoURL).slice(0,8)
  return x
 }
@@ -48,6 +50,7 @@ function fresh(x,old={}){
  if(old.price&&old.price!==x.price&&x.price)prices.push({price:old.price,date:old.seen})
  const phones=(x.portalPhones||[]).filter(validPhone).filter(p=>!old.ignored?.includes(p))
  return enrich({...x,advertiser:advertiser(old)||advertiser(x),fake:old.fake??x.fake,watch:old.watch??x.watch,maybe:old.maybe??x.maybe,trustedProfile:old.trustedProfile??x.trustedProfile,touched:!!(old.touched||x.touched),activity:old.activity||[],todo:!!old.todo,viewing:old.viewing||'',callback:old.callback||'',declined:!!old.declined,legacyCall:old.legacyCall,prices:prices.slice(-30),firstSeen:old.firstSeen||old.seen||x.seen,images:[...(x.images||[]),...(old.images||[])],terms:x.terms??old.terms,
+  bidet:old.bidet??x.bidet??'',manualBidet:old.manualBidet??x.manualBidet,
   parking:old.manualParking?old.parking:x.parking||old.parking,manualParking:old.manualParking,
   furniture:old.manualFurniture?old.furniture:x.furniture||old.furniture,manualFurniture:old.manualFurniture,
   reviewed:old.reviewed,flag:old.flag||{},fit:old.reviewed?old.fit:'',phones:[...new Set([...(old.phones||[]),...phones])],ignored:old.ignored||[],photos:old.photos||[],comments:old.comments||[]})
@@ -130,6 +133,7 @@ function logEvent(x,event){
  if(event.kind==='declined'||event.kind==='reject'){
   x.declined=event.kind==='declined'
   setFit(x,'no')
+  if(event.kind==='reject'&&event.reason?.split(' · ').includes('Fake'))markFake(x)
  }else if(event.kind==='reopen'){
   x.declined=false;setFit(x,'')
  }else if(['visit','reschedule'].includes(event.kind)){
@@ -249,11 +253,15 @@ function activityCard(x,button){
  const closed=x.fit==='no'||x.declined
  const info=[]
  const latest=timeline(x).at(-1)
+ const rejection=timeline(x).filter(a=>a.kind==='reject'||a.kind==='reopen').at(-1)
  const reason=timeline(x).filter(a=>a.kind==='declined').at(-1)?.reason
  const progress=({sent:'Waiting for reply',reply:'In conversation',waiting:'Waiting for their call',spoke:'In conversation'})[latest?.kind]||(!latest&&x.flag[4]&&!n?'Messaged':'')
  if(!closed&&!x.viewing&&progress&&(x.flag[4]||!['sent','reply'].includes(latest?.kind)))info.push('<strong class="'+(progress.startsWith('Waiting')?'waiting':'talk')+'">'+progress+(latest?.kind==='waiting'&&latest.when?' · Follow up '+esc(displaySlot(latest.when)):'')+'</strong>')
  if(x.declined)info.push('<strong class="bad">They declined'+(reason?' · '+esc(reason):'')+'</strong>')
- else if(!x.fake&&x.fit==='no'&&x.reviewed)info.push('<strong class="bad">Rejected by us</strong>')
+ else if(x.fit==='no'&&x.reviewed){
+  const why=rejection?.kind==='reject'?rejection.reason:''
+  if(!x.fake||why)info.push('<strong class="bad">Rejected by us'+(why?' · '+esc(why):'')+'</strong>')
+ }
  else if(x.viewing)info.push('<button data-action="visit" class="slot">'+icon(calendarPath)+' Viewing · '+esc(displaySlot(x.viewing))+'</button>')
  if(x.viewing&&!closed)info.push('<button class="slot" data-action="ics" title="Download a 30-minute .ics event for Apple Calendar">Add to iCloud Calendar ↗</button>')
  if(x.todo&&x.callback)info.push('<strong>Call back · '+esc(displaySlot(x.callback))+'</strong>')
@@ -276,18 +284,36 @@ function historyBlock(x){
  (legacy?'<section>Earlier call · Date and outcome unknown</section>':'')+(x.flag[2]?'<section>Previously contacted · Channel unknown</section>':'')
 }
 let eventUrl='',eventMode=''
+const rejectionReasons=['Fake','Poor condition','Outdated interior','Too expensive','Bad location','Awkward layout','Too small','No parking','No bidet','Short-term only','Other']
+const selectedReasons=new Set()
+function renderReasons(){
+ $('#reasonChoices').innerHTML=rejectionReasons.map(r=>'<button type="button" data-reason="'+r+'" aria-pressed="'+selectedReasons.has(r)+'">'+r+'</button>').join('')
+}
+$('#reasonChoices').onclick=e=>{
+ const r=e.target.dataset.reason
+ if(!rejectionReasons.includes(r))return
+ if(selectedReasons.has(r))selectedReasons.delete(r)
+ else selectedReasons.add(r)
+ e.target.setAttribute('aria-pressed',String(selectedReasons.has(r)))
+ eventOptions()
+}
 function eventOptions(){
  const k=$('#eventKind').value
  const viewing=['visit','reschedule'].includes(k)
  const retry=['retry','missed','waiting'].includes(k)
+ $('#rejectWrap').hidden=k!=='reject'
  $('#reasonWrap').hidden=k!=='declined'
  $('#reason').required=k==='declined'
  $('#whenWrap').hidden=!viewing&&!retry
  $('#when').required=viewing
  $('#timeLabel').textContent=viewing?'Viewing time · Spain':k==='waiting'?'Follow up if no reply · Spain (optional)':'Call back · Spain (optional)'
- $('#saveEvent').textContent=eventMode==='call'?'Save call':eventMode==='reject'?'Reject listing':'Save'
+ $('#saveEvent').textContent=eventMode==='call'?'Save call':eventMode==='reject'?(selectedReasons.has('Fake')?'Mark as fake':'Reject listing'):'Save'
+ if(k==='reject')$('#eventHelp').textContent=selectedReasons.has('Fake')?'Move to Fake. Other listings from the same advertiser will be flagged for review if we can identify their profile.':'Move to Not suitable. You can reopen it later.'
 }
-function openEvent(x,mode){
+function openEvent(x,mode,initial=''){
+ selectedReasons.clear()
+ if(initial)selectedReasons.add(initial)
+ if(mode==='reject')renderReasons()
  eventUrl=x.url;eventMode=mode
  const kinds=mode==='update'?['sent','reply','waiting','declined',x.viewing?'reschedule':'visit']:mode==='call'?['missed','retry','spoke','waiting','declined',x.viewing?'reschedule':'visit']:mode==='reject'?['reject']:x.viewing?['reschedule','done','cancel']:['visit']
  $('#reason').value=''
@@ -300,7 +326,7 @@ function openEvent(x,mode){
  $('#eventNote').value=''
  $('#eventError').textContent=''
  $('#when').value=mode==='visit'?x.viewing||'':''
- $('#eventHelp').textContent=mode==='update'?'Record a message or an outcome. No call will be logged.':mode==='call'?'No answer and Call back keep this rental in Need to call.':mode==='reject'?'Move to Not suitable. You can reopen it later.':''
+ $('#eventHelp').textContent=mode==='update'?'Record a message or an outcome. No call will be logged.':mode==='call'?'No answer and Call back keep this rental in Need to call.':''
  eventOptions()
  $('#eventDialog').showModal()
 }
@@ -310,24 +336,33 @@ $('#eventForm').onsubmit=async e=>{
  e.preventDefault()
  if($('#saveEvent').disabled)return
  const kind=$('#eventKind').value
- const event={id:crypto.randomUUID(),kind,reason:kind==='declined'?$('#reason').value:'',call:eventMode==='call',at:Date.now(),when:$('#whenWrap').hidden?'':$('#when').value,note:$('#eventNote').value.trim()}
+ const event={id:crypto.randomUUID(),kind,reason:kind==='declined'?$('#reason').value:kind==='reject'?[...selectedReasons].join(' · '):'',call:eventMode==='call',at:Date.now(),when:$('#whenWrap').hidden?'':$('#when').value,note:$('#eventNote').value.trim()}
  $('#saveEvent').disabled=true
  try{
-  await change(eventUrl,x=>logEvent(x,event))
+  const url=eventUrl
+  await change(url,x=>logEvent(x,event))
   $('#eventDialog').close()
+  if(kind==='reject'&&!cloud.active&&extension&&event.reason.split(' · ').includes('Fake'))lookupAdvertiser(url).catch(fail)
  }catch(err){$('#eventError').textContent=err.message}
  finally{$('#saveEvent').disabled=false}
 }
 $('#activity').onclick=e=>{if(e.target.closest('[data-log]'))openEvent(record(),'call')}
-$('#fitDetail').onchange=e=>change(selected,x=>{
+$('#fitDetail').onchange=e=>{
+ if(e.target.value==='no'){
+  const x=record()
+  e.target.value=x.maybe?'maybe':x.fit
+  return openEvent(x,'reject')
+ }
+ return change(selected,x=>{
  if(e.target.value==='maybe')return markMaybe(x,true)
  if(x.declined&&e.target.value!=='no')logEvent(x,{kind:'reopen',at:Date.now(),id:crypto.randomUUID()})
  setFit(x,e.target.value)
-})
+ })
+}
 
 const townOf=x=>cities[x.c]||x.town||''
 function isUntouched(x){
- return !(x.touched||x.reviewed||x.todo||x.viewing||x.declined||x.manualParking||x.manualFurniture||
+ return !(x.touched||x.reviewed||x.todo||x.viewing||x.declined||x.manualBidet||x.manualParking||x.manualFurniture||
   x.manualTown||x.comments.length||x.photos.length||x.ignored.length||timeline(x).length||
   x.phones.some(p=>!(x.portalPhones||[]).includes(p))||Object.values(x.flag).some(Boolean))
 }
@@ -430,7 +465,7 @@ function render(){
  ${x.tag?'<span class="tag '+(x.limited?'warn':'')+'">'+esc(x.tag)+'</span>':''}</div>
  ${x.phones.length||x.comments.length?'<div class="quick">'+(x.phones.length?phoneLink(x.phones[0]):'')+(x.comments.length?'<span>'+esc(x.comments.at(-1).text.slice(0,90))+'</span>':'')+'</div>':''}
  ${x.prices?.length?'<small>Previous rent · €'+esc(x.prices.at(-1).price)+'</small>':''}
- <div class="amenities">${Object.keys(fields).map(k=>'<label>'+(k==='parking'?'Parking':'Furniture')+'<select data-field="'+k+'">'+options(k,x[k])+'</select></label>').join('')}</div>
+ <div class="amenities">${Object.keys(fields).map(k=>'<label>'+fieldLabel(k)+'<select data-field="'+k+'">'+options(k,x[k])+'</select></label>').join('')}</div>
  ${outside(x)?'<div class="row spread review"><span>'+outside(x)+'</span>'+(needsReview(x)?'<button data-validate>Review</button>':'')+'</div>':''}
  ${x.limited&&!x.reviewed?'<div class="row spread review"><span>Auto · '+esc(x.reasons.join(' · '))+'</span><button data-validate>Validate</button></div>':''}
  ${activityCard(x,button)}</article>`
@@ -439,7 +474,7 @@ function render(){
   return items.length?'<h2 class="divider">'+name+' <span>'+items.length+'</span></h2>'+items.map(card).join(''):''
  }
  $('#mobileCount').textContent=$('#count').textContent
- const filters=['q','city','statusFilter','parking','furniture','source'].filter(k=>$('#'+k).value).length+Number(!!$('#limit').checked)+Number(+$('#rooms').value>2)+Number(+$('#price').value<1100)+Number($('#sort').selectedIndex>0)
+ const filters=['q','city','statusFilter','parking','furniture','bidet','source'].filter(k=>$('#'+k).value).length+Number(!!$('#limit').checked)+Number(+$('#rooms').value>2)+Number(+$('#price').value<1100)+Number($('#sort').selectedIndex>0)
  $('#filtersToggle').textContent='Filters & sort'+(filters?' · '+filters:'')
  $('#grid').innerHTML=(tab===0&&!sub?block('New',rows.filter(isUntouched))+block('In progress',rows.filter(x=>!isUntouched(x)&&!x.maybe))+block('Maybe',rows.filter(x=>x.maybe)):rows.map(card).join(''))||'<div class="empty">'+(sub===17&&!base.some(isUntouched)?'No new rentals match these filters.':'No matching rentals. Try another filter or list.')+'</div>'
  activateSaved('#grid',lazyCovers)
@@ -451,7 +486,7 @@ $('nav').onclick=e=>{const b=e.target.closest('button');if(b)navigate(+b.dataset
 $('#quickTabs').onclick=e=>{const b=e.target.closest('button');if(b){sub=+b.dataset.sub;render()}}
 $('#grid').onchange=e=>change(e.target.closest('article').dataset.url,x=>{
  const k=e.target.dataset.field
- if(k){x[k]=e.target.value;x[k==='parking'?'manualParking':'manualFurniture']=true}
+ if(k){x[k]=e.target.value;x['manual'+fieldLabel(k)]=true}
  else setFit(x,e.target.value)
 })
 document.addEventListener('error',e=>{
@@ -485,10 +520,7 @@ $('#grid').onclick=e=>{
   markMaybe(x,action==='maybe')
   if(action==='maybe'&&advertiser(x))x.trustedProfile=advertiser(x).key
  })
- if(action==='fake'){
-  if(!confirm('Flag this listing as Fake in your shared workspace? Matching advertiser profiles will go to review.'))return
-  return change(url,markFake).then(()=>{if(!cloud.active&&extension)return lookupAdvertiser(url)})
- }
+ if(action==='fake')return openEvent(all.find(x=>x.url===url),'reject','Fake')
  if(action==='trust')return change(url,x=>{x.trustedProfile=advertiser(x)?.key})
  if(action==='lookup')return lookupAdvertiser(url,true).catch(fail)
  if(action==='watch'||action==='unwatch')return update((map,put)=>{
@@ -664,7 +696,7 @@ function mergeShared(current,incoming){
   x.comments=x.comments.map(n=>({...n,text:withoutMaybe(n.text)})).filter(n=>n.text)
   for(const e of x.activity)if(e.kind==='reject'&&e.note)e.note=withoutMaybe(e.note)
  }
- for(const [k,manual] of [['parking','manualParking'],['furniture','manualFurniture']]){
+ for(const [k,manual] of Object.keys(fields).map(k=>[k,'manual'+fieldLabel(k)])){
   if(!x[manual]&&incoming[manual]){x[k]=incoming[k];x[manual]=true}
  }
  return x
@@ -719,6 +751,7 @@ async function start(){
 $('#validation').onclick=async e=>{
  const decision=e.target.dataset.decision
  if(!decision)return
+ if(decision==='no')return openEvent(record(),'reject')
  await change(selected,x=>setFit(x,decision))
  $('#detail').close()
 }

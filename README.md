@@ -49,3 +49,9 @@ Active → Maybe holds backup options. On opening a workspace the app moves your
 Closed → Fake records manual flags and existing “fake” markers. On sign-in Flat Radar tries to read the public advertiser profile for these listings. GitHub Pages requests may be blocked by portal access rules. Use the signed-in extension with automatic sharing enabled to collect available profiles from opened listings and search results. The extension also checks email imports for a watched portal. You can paste a profile URL in Details. Unknown names, ambiguous profiles and phone numbers never trigger a match.
 
 To review → Flagged advertisers shows matches by portal and profile. Keep this listing exempts just that rental. Stop watching advertiser clears matching alerts without removing manual flags. The flags stay inside the shared collection.
+
+### Rejection reasons and bidet
+
+Choose Reject and select any number of reasons. The note is optional. Reopen keeps the previous decision in the activity history. Selecting Fake also starts advertiser review. Use They declined for an owner's refusal.
+
+Set Bidet to Yes, No or Unknown on a card. In Filters, Bidet shows all three groups by default. Choose Unknown to find rentals that still need checking. Selecting No bidet as a rejection reason leaves the separate amenity field unchanged.

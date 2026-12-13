@@ -11,7 +11,24 @@ db=mock
 $('#price').value=1000;$('#rooms').value='2'
 await merge(listings)
 function count(n){render();assert.equal($('#count').textContent,n+(n===1?' rental':' rentals'))}
-count(12);$('#city').value='0';count(5);$('#source').value='Fotocasa';count(1);$('#city').value=$('#source').value=''
+count(12)
+{
+ const row=all.find(x=>matches(x,0)&&x.price<=1000&&x.rooms>=2)
+ assert.equal(row.bidet,'')
+ $('#bidet').value='unknown';count(12)
+ const editBidet=value=>$('#grid').onchange({target:{value,dataset:{field:'bidet'},closest:()=>({dataset:{url:row.url}})}})
+ await editBidet('yes')
+ $('#bidet').value='yes';count(1)
+ await editBidet('no')
+ count(0)
+ $('#bidet').value='no';count(1)
+ const changed=all.find(x=>x.url===row.url)
+ assert.equal(fresh(row,changed).bidet,'no')
+ assert.equal(mergeShared(row,changed).bidet,'no')
+ await editBidet('')
+ $('#bidet').value='';count(12)
+}
+$('#city').value='0';count(5);$('#source').value='Fotocasa';count(1);$('#city').value=$('#source').value=''
 selected=all[0].url
 $('#detail').open=true
 for(const text of ['Test','Another <comment>']){
@@ -265,6 +282,33 @@ assert.equal(matches(same,20),true)
 assert.equal(matches(same,21),false)
 assert.equal(isUntouched(same),true)
 portalPage=previousPage
+{
+ cloud.active=false
+ const rental=all[0]
+ disk.set(rental.url,structuredClone(rental))
+ $('#eventDialog').showModal=()=>{}
+ $('#eventDialog').close=()=>{}
+ const choose=reason=>$('#reasonChoices').onclick({target:{dataset:{reason},setAttribute(){}}})
+ openEvent(rental,'reject')
+ choose('Poor condition');choose('No bidet')
+ $('#eventNote').value='Bathroom'
+ await $('#eventForm').onsubmit({preventDefault(){}})
+ const saved=disk.get(rental.url)
+ assert.equal(saved.fit,'no')
+ assert.equal(saved.activity.at(-1).note,'Bathroom')
+ assert.equal(saved.activity.at(-1).reason,'Poor condition · No bidet')
+ assert(activityCard(saved,()=> '').includes('Poor condition · No bidet'))
+ logEvent(saved,{id:'undo1',kind:'reopen',at:Date.now()})
+ assert(!activityCard(saved,()=> '').includes('Poor condition'))
+ assert(historyBlock(saved).includes('Poor condition'))
+ openEvent(saved,'reject')
+ assert.equal(selectedReasons.size,0)
+ choose('Fake')
+ assert.equal($('#saveEvent').textContent,'Mark as fake')
+ await $('#eventForm').onsubmit({preventDefault(){}})
+ assert.equal(disk.get(rental.url).fake,true)
+ assert.equal(disk.get(rental.url).watch,true)
+}
 console.log('PASS')
 })()
 `)
