@@ -84,15 +84,38 @@ function parseListings(root,base=''){
   return [...found.values()]
 }
 
+function studentOnly(text){
+ const t=text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ')
+ const restricted=/\b(?:(?:solo|solamente|exclusiv[oa]s?|exclusivamente|unicamente)\s+(?:(?:para|a)\s+)?estudiantes?|estudiantes?\s+(?:exclusivamente|unicamente)|(?:only|exclusively)(?: for)? students?|students?[- ]only|student (?:accommodation|housing|rental)|alquiler (?:para |a )?estudiantes?|se alquila (?:a|para) estudiantes?|(?:curso (?:academico|escolar|20\d\d)|academic year))\b/g
+ return Array.from(t.matchAll(restricted)).some(m=>{
+  if(/\b(?:no|not|no se|no es|no es un|no es una)\s*$/.test(t.slice(0,m.index)))return false
+  if(/^(?:\s*[,]?\s*(?:o|y|and|or|&)\s+|\s*[,/]\s*)(?:a |para |for )?(?:familias?|families|workers?|trabajador\w*|profesional\w*|professionals?|teachers?|profesores?|maestr\w*|parejas?|couples?)\b/.test(t.slice(m.index+m[0].length)))return false
+  return true
+ })
+}
+function correctStudentFlag(x){
+ if(!x.reasons?.includes('Student rental')||x.studentRestriction===true)return false
+ const text=[x.title,x.terms,x.tag].filter(Boolean).join('. ')
+ if(studentOnly(text)||/^Students? · (Jan|Sep)/i.test(x.tag||''))return false
+ // Older result cards sometimes retained only the label. Never infer exclusivity from that label.
+ const other=classify(text).reasons
+ x.reasons=[...new Set([...x.reasons.filter(r=>r!=='Student rental'),...other])]
+ x.limited=x.reasons.length>0
+ if(!x.limited){
+  if(x.tag==='Check rental terms')x.tag=''
+  if(x.fit==='no'&&!x.reviewed&&!x.declined&&!x.fake&&!x.activity?.some(e=>e.kind==='reject'||e.kind==='declined'))x.fit=''
+ }
+ return true
+}
 function classify(text){
  const t=text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ')
  const reasons=[]
  if(/\bmir\b/.test(t)&&!/\bno (?:se (?:admiten|aceptan) )?mir\b/.test(t))reasons.push('MIR')
- if(/\b(?:estudiantes?|students?|curso (?:academico|escolar|20\d\d))\b/.test(t)&&!/\bno (?:se (?:admiten|aceptan|alquila a) |para )?(?:estudiantes?|students?)/.test(t))reasons.push('Student rental')
+ if(studentOnly(t))reasons.push('Student rental')
  if(/\b(?:temporadas?|temporal|corta (?:duracion|estancia)|vacacional|seasonal rental|temporary rental|short[- ]term|por (?:dias|semanas)|septiembre a junio)\b/.test(t.replace(/\b(?:no (?:se alquila |alquiler )?(?:por |de )?|fuera de |larga )temporadas?\b/g,'')))reasons.push('Short-term rental')
  const furniture=/\b(?:sin (?:amueblar|muebles)|no[- ]amueblado|unfurnished|not furnished|without furniture)\b/.test(t)?'no':/\b(?:semi[- ]?amueblad[oa]|parcialmente amueblad[oa])\b/.test(t)?'partial':/\b(?:amueblad[oa]|con muebles|furnished)\b/.test(t)?'yes':''
  const parking=/\b(?:sin|no (?:hay|tiene|dispone de)) (?:plaza de )?(?:garaje|parking)/.test(t)?'no':/(?:garaje|parking) (?:opcional|opc\.|aparte|por \d+)/.test(t)?'extra':/(?:garaje|parking) incluid[ao]|parking included/.test(t)?'included':/\b(?:garaje|parking)\b/.test(t)?'yes':''
- return {reasons,furniture,parking}
+ return {reasons,furniture,parking,studentRestriction:reasons.includes('Student rental')}
 }
 function photoURL(v){
  try{

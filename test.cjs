@@ -407,6 +407,29 @@ portalPage=previousPage
  assert(!returnSignal(back))
  all=kept;tab=oldTab;sub=oldSub
 }
+{
+ for(const msg of ['Ideal para docentes, estudiantes o familias','Students and families welcome','No se alquila a estudiantes','Not only for students','Se alquila a estudiantes o familias','Suitable for teachers, students or families with children','Cerca del campus de estudiantes']){
+  assert(!classify(msg).reasons.includes('Student rental'),msg)
+ }
+ for(const msg of ['Solo para estudiantes','Alquiler para estudiantes','EXCLUSIVAMENTE ESTUDIANTES','Students only','ONLY STUDENTS','curso académico 2027/28']){
+  assert(classify(msg).reasons.includes('Student rental'),msg)
+ }
+ const prev={...fresh(listings[0]),reviewed:false,fit:'no',terms:'Ideal para estudiantes y familias',reasons:['Student rental'],tag:'Check rental terms',limited:true}
+ assert(correctStudentFlag(prev))
+ assert.equal(prev.fit,'')
+ assert.equal(prev.tag,'')
+ assert(!correctStudentFlag(prev))
+ const only={...prev,...classify('only students'),limited:true,fit:'no',terms:''}
+ assert(!correctStudentFlag(only))
+ const old={...prev,fit:'no',reasons:['Student rental'],terms:'',limited:true}
+ assert(correctStudentFlag(old))
+ assert.equal(old.fit,'')
+ for(const extra of [{reviewed:true},{fake:true},{declined:true},{activity:[{kind:'reject'}]},{terms:'Alquiler de temporada'},{terms:'MIR 2027-28'}]){
+  const saved={...prev,fit:'no',reasons:['Student rental'],limited:true,...extra}
+  correctStudentFlag(saved)
+  assert.equal(saved.fit,'no')
+ }
+}
 console.log('PASS')
 })()
 `)

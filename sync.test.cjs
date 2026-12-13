@@ -71,6 +71,7 @@ function device(){
  await b.read()
  assert.equal(b.env.all[0].touched,true)
  assert.equal(b.env.all[0].activity[0].kind,'reply')
+ state.rentals.push({url:'mixed',tag:'Check rental terms',photos:[],fit:'no',reviewed:false,flag:{},comments:[{text:'Keep notes',time:4}],limited:true,reasons:['Student rental'],terms:'Ideal para familias y estudiantes'})
  state.rentals.push({url:'old',seen:'2026-12-13',prices:[{date:'2026-12-02'}],fit:'no',reviewed:true,flag:{},comments:[{text:'so-so',time:1},{text:'Keep',time:2}],photos:[],activity:[{kind:'reject',note:'so so'}]})
  state.rentals.push({url:'fraud',fit:'no',flag:{},comments:[],photos:[],activity:[{kind:'reject',note:'fake'}]})
  state.revision++
@@ -79,6 +80,10 @@ function device(){
  await b.read()
  assert.equal(state.revision,prior+1)
  assert.equal(b.env.all.find(x=>x.url==='old').maybe,true)
+ const mixed=b.env.all.find(x=>x.url==='mixed')
+ assert.equal(mixed.fit,'')
+ assert.equal(mixed.limited,false)
+ assert.equal(mixed.comments[0].text,'Keep notes')
  assert.equal(state.rentals.find(x=>x.url==='old').comments.length,1)
  assert.equal(state.rentals.find(x=>x.url==='old').comments[0].text,'Keep')
  assert.equal(state.rentals.find(x=>x.url==='old').activity[0].note,'')

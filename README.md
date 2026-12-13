@@ -13,7 +13,7 @@ Sign in to open Search Idealista with the saved map area. Copy the formatted Eng
 
 In the signed-in extension dashboard, enable Share listings, photos and advertiser profiles automatically to share newly detected listings as you browse. Keep the extension dashboard open. This does not refresh portal pages or monitor closed searches.
 
-MIR, student and temporary rentals are flagged as Not suitable. Open To review → Rental terms, check the listing, then confirm or reverse the result. Manual decisions and parking and furnishing selections persist on reimport. Screening is heuristic. Unknown details need verification.
+MIR, student-only or academic-year rentals and temporary rentals are flagged as Not suitable. Open To review → Rental terms, check the listing, then confirm or reverse the result. Manual decisions and parking and furnishing selections persist on reimport. Screening is heuristic. Unknown details need verification.
 
 ## Calls and viewings
 
@@ -68,3 +68,5 @@ Select Listing unavailable under Reject if the original listing can no longer be
 Search by a complete portal link or a numeric listing ID to look across all lists and filters. Adding an existing link opens the saved details. English and Spanish Fotocasa URLs with the same ID match even when their slugs differ.
 
 To review → Relisted shows possible returns without changing the original decision. A later observation in search results after a Listing unavailable rejection, or a later import day on a mail listing, can trigger Possibly back online. Dismiss or check the portal before reopening. A different ID on the same portal can trigger Possible relisting when a photo, town, bedroom count and floor area match an earlier rental. Confirm to keep a link to the earlier record. Photos with new URLs can be missed. Portal publication dates are not inferred.
+
+A description that merely mentions students alongside other potential tenants does not justify an automatic rejection. On sync the app removes unsupported legacy Student rental flags while preserving explicit decisions and independent rental restrictions.

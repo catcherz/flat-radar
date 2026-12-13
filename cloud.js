@@ -160,7 +160,7 @@ async function migrateShared(data){
  for(let attempt=0;attempt<3;attempt++){
   const rentals=structuredClone(data.rentals)
   let changed=false
-  for(const x of rentals){if(backfillDay(x))changed=true;if(migrateDecision(x))changed=true}
+  for(const x of rentals){if(backfillDay(x))changed=true;if(migrateDecision(x))changed=true;if(correctStudentFlag(x))changed=true}
   if(!changed)return data
   const result=await request('/rest/v1/flat_radar?revision=eq.'+data.revision+'&select=revision','PATCH',{revision:data.revision+1,rentals},'return=representation')
   if(result.length)return {...data,rentals,revision:result[0].revision}

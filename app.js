@@ -31,6 +31,7 @@ function check(x){
 }
 function enrich(x){
  backfillDay(x)
+ correctStudentFlag(x)
  const info=classify([x.title,x.tag,x.terms,x.url.includes('fotocasa')?x.url.split('/').at(-3):''].join(' '))
  x.reasons=[...new Set([...(x.reasons||[]),...info.reasons])]
  if(x.limited&&!x.reasons.length)x.reasons.push('Restricted rental period')
@@ -897,7 +898,7 @@ async function start(){
    else if(extra[x.url]===x&&(x.seen>map.get(x.url).seen||x.resultAt>(map.get(x.url).resultAt||0)))put(fresh(x,map.get(x.url)))
    else if(x.images?.length||x.advertiser)addMissingPictures(map,put,x)
   }
-  for(const row of map.values()){const dated=backfillDay(row);if(migrateDecision(row)||dated)put(row)}
+  for(const row of map.values()){const dated=backfillDay(row),decision=migrateDecision(row);if(correctStudentFlag(row)||decision||dated)put(row)}
  })
  if(extension)$('#autoCollect').addEventListener('change',()=>findFakeProfiles().catch(fail))
  if(extension)chrome.runtime.onMessage.addListener((msg,sender)=>{
@@ -993,7 +994,9 @@ $('#linkForm').onsubmit=async e=>{
   const town=localTowns.find(t=>manual&&townKey(t)===townKey(manual))||manual||detectTown(url,title)
   const c=cities.indexOf(town)
   const row={...prior,touched:true,url,title,advertiser:page.advertiser,c,town,manualTown:!!manual,editTown:true,terms,images:page.images||[],price:+$('#cost').value,rooms:+$('#beds').value,roomsMinimum:!!$('#beds').dataset.minimum,area:+$('#size').value,seen:prior?.seen||madridDay(),...classify(terms+' '+title)}
-  if(prior?.limited&&!row.reasons.length)row.reasons=prior.reasons
+  if(prior?.limited&&!row.reasons.length)row.reasons=prior.reasons.filter(r=>r!=='Student rental')
+  row.limited=!!row.reasons.length
+  if(!row.limited&&row.tag==='Check rental terms')row.tag=''
   if(!row.parking)delete row.parking
   if(!row.furniture)delete row.furniture
   await merge([row])
