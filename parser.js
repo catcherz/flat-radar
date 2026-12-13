@@ -18,6 +18,33 @@ function rentalKey(url){
  const match=url.match(/^https:\/\/www\.fotocasa\.es\/(?:en\/rental\/home|es\/alquiler\/vivienda)\/([a-z0-9-]+)\/[^/?#]+\/(\d+)\/d$/)
  return match?'fotocasa:'+match[1]+':'+match[2]:url
 }
+const madridClock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'})
+const madridDay=(now=new Date())=>madridClock.format(now)
+function dayNumber(value){
+ if(typeof value!=='string'||!/^\d{4}-\d\d-\d\d$/.test(value))return NaN
+ const ms=Date.parse(value+'T00:00:00Z')
+ return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===value?ms/86400000:NaN
+}
+function firstDay(x){
+ if(Number.isFinite(dayNumber(x.firstSeen)))return x.firstSeen
+ return [x.seen,...(x.prices||[]).map(p=>p.date)].filter(d=>Number.isFinite(dayNumber(d))).sort()[0]||''
+}
+function backfillDay(x){
+ const day=firstDay(x)
+ if(!day||x.firstSeen===day)return false
+ x.firstSeen=day
+ return true
+}
+function inDateRange(x,days,today){
+ if(!days)return true
+ const age=dayNumber(today)-dayNumber(firstDay(x))
+ return age>=0&&age<Number(days)
+}
+function orderAdded(a,b,oldest=false){
+ const left=firstDay(a),right=firstDay(b)
+ if(!left||!right)return Number(!left)-Number(!right)
+ return oldest?left.localeCompare(right):right.localeCompare(left)
+}
 function parseListings(root,base=''){
   const found=new Map()
   for(const a of root.querySelectorAll('a[href]')){
@@ -50,7 +77,7 @@ function parseListings(root,base=''){
       if(!price||price>1100||+rooms[1]<2)break
       const info=classify(t+(foto?' '+u.pathname.split('/').filter(Boolean).at(-3).replaceAll('-',' '):'')),limited=!!info.reasons.length
       const portalPhones=Array.from(box.querySelectorAll('a[href^="tel:"]'),link=>link.getAttribute('href').slice(4).replace(/[ ().-]/g,'')).filter(v=>/^(?:\+34)?[6789]\d{8}$/.test(v))
-      found.set(rentalKey(url),{url,title,...info,images:resultPhotos(box,a,url),advertiser:advertiserFrom(a.closest?.("article")||box,url),portalPhones,town,c:localTowns.slice(0,2).indexOf(town),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),limited,tag:limited?'Check rental terms':'',seen:new Date().toLocaleDateString('sv-SE')})
+      found.set(rentalKey(url),{url,title,...info,images:resultPhotos(box,a,url),advertiser:advertiserFrom(a.closest?.("article")||box,url),portalPhones,town,c:localTowns.slice(0,2).indexOf(town),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),limited,tag:limited?'Check rental terms':'',seen:madridDay()})
       break
     }
   }

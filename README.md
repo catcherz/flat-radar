@@ -24,7 +24,7 @@ Viewing booked under Log call records both. Log message records a viewing, messa
 
 ## Personal data and sync
 
-Sign in with your existing Job Radar email and password on each device. The two authorised accounts share one collection. Both can read and edit comments, contact details, photos and statuses. The session is scoped to the current tab. Sign out on shared devices.
+Sign in with your existing Job Radar email and password on each device. The two authorised accounts share one collection. Both can read and edit comments, contact details, photos and statuses. Flat Radar keeps your session on this device until you sign out, browser storage is cleared or the server expires the session. Use Sign out on shared devices. The website and extension use separate storage.
 
 Before signing in, use Export backup if you want to keep a private JSON copy. After signing in on the device with your changes, choose Import local data once. Local and backup imports merge comments, photos and numbers. Existing shared decisions take priority. A backup can also be imported directly into the current workspace. Files contain personal information.
 
@@ -55,3 +55,10 @@ To review → Flagged advertisers shows matches by portal and profile. Keep this
 Choose Reject and select any number of reasons. The note is optional. Reopen keeps the previous decision in the activity history. Selecting Fake also starts advertiser review. Use They declined for an owner's refusal.
 
 Set Bidet to Yes, No or Unknown on a card. In Filters, Bidet shows all three groups by default. Choose Unknown to find rentals that still need checking. Selecting No bidet as a rejection reason leaves the separate amenity field unchanged.
+
+
+### Dates
+
+Added is the first recorded day in Flat Radar. Older records fall back to the earliest available import or rent history date. Last imported is the latest recorded import. Editing a card preserves these dates. The date filters count calendar days in Madrid including today. Default order keeps the activity groups and appointment queues. Choose Newest added first or Oldest added first for a single chronological list.
+
+Select Listing unavailable under Reject if the original listing can no longer be opened.

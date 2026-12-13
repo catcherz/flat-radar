@@ -30,6 +30,7 @@ function check(x){
  return x
 }
 function enrich(x){
+ backfillDay(x)
  const info=classify([x.title,x.tag,x.terms,x.url.includes('fotocasa')?x.url.split('/').at(-3):''].join(' '))
  x.reasons=[...new Set([...(x.reasons||[]),...info.reasons])]
  if(x.limited&&!x.reasons.length)x.reasons.push('Restricted rental period')
@@ -49,7 +50,7 @@ function fresh(x,old={}){
  const prices=[...(old.prices||[])]
  if(old.price&&old.price!==x.price&&x.price)prices.push({price:old.price,date:old.seen})
  const phones=(x.portalPhones||[]).filter(validPhone).filter(p=>!old.ignored?.includes(p))
- return enrich({...x,advertiser:advertiser(old)||advertiser(x),fake:old.fake??x.fake,watch:old.watch??x.watch,maybe:old.maybe??x.maybe,trustedProfile:old.trustedProfile??x.trustedProfile,touched:!!(old.touched||x.touched),activity:old.activity||[],todo:!!old.todo,viewing:old.viewing||'',callback:old.callback||'',declined:!!old.declined,legacyCall:old.legacyCall,prices:prices.slice(-30),firstSeen:old.firstSeen||old.seen||x.seen,images:[...(x.images||[]),...(old.images||[])],terms:x.terms??old.terms,
+ return enrich({...x,seen:old.seen>x.seen?old.seen:x.seen,advertiser:advertiser(old)||advertiser(x),fake:old.fake??x.fake,watch:old.watch??x.watch,maybe:old.maybe??x.maybe,trustedProfile:old.trustedProfile??x.trustedProfile,touched:!!(old.touched||x.touched),activity:old.activity||[],todo:!!old.todo,viewing:old.viewing||'',callback:old.callback||'',declined:!!old.declined,legacyCall:old.legacyCall,prices:prices.slice(-30),firstSeen:firstDay(old)||firstDay(x),images:[...(x.images||[]),...(old.images||[])],terms:x.terms??old.terms,
   bidet:old.bidet??x.bidet??'',manualBidet:old.manualBidet??x.manualBidet,
   parking:old.manualParking?old.parking:x.parking||old.parking,manualParking:old.manualParking,
   furniture:old.manualFurniture?old.furniture:x.furniture||old.furniture,manualFurniture:old.manualFurniture,
@@ -312,7 +313,7 @@ function historyBlock(x){
  (legacy?'<section>Earlier call · Date and outcome unknown</section>':'')+(x.flag[2]?'<section>Previously contacted · Channel unknown</section>':'')
 }
 let eventUrl='',eventMode=''
-const rejectionReasons=['Fake','Poor condition','Outdated interior','Too expensive','Bad location','Awkward layout','Too small','No parking','No bidet','Short-term only','Other']
+const rejectionReasons=['Fake','Listing unavailable','Poor condition','Outdated interior','Too expensive','Bad location','Awkward layout','Too small','No parking','No bidet','Short-term only','Other']
 const selectedReasons=new Set()
 function renderReasons(){
  $('#reasonChoices').innerHTML=rejectionReasons.map(r=>'<button type="button" data-reason="'+r+'" aria-pressed="'+selectedReasons.has(r)+'">'+r+'</button>').join('')
@@ -460,7 +461,24 @@ function activateSaved(selector,observer){
   else loadSaved(img)
  }
 }
+function dateText(day,year=true){
+ if(!Number.isFinite(dayNumber(day)))return 'Unknown'
+ return new Date(day+'T00:00:00Z').toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',...(year?{year:'numeric'}:{})})
+}
+function addedLabel(x,today){
+ const day=firstDay(x)
+ const age=dayNumber(today)-dayNumber(day)
+ const label=!day?'Date unknown':age===0?'Added today':age===1?'Added yesterday':'Added '+dateText(day,day.slice(0,4)!==today.slice(0,4))
+ return '<span class="addedDate'+(age===0?' today':'')+'" title="Added to Flat Radar · '+dateText(day)+'">'+icon(calendarPath)+(day?'<time datetime="'+day+'">'+label+'</time>':label)+'</span>'
+}
+let renderedDay=''
+function checkMidnight(){
+ if(renderedDay&&renderedDay!==madridDay())render()
+}
+document.addEventListener('visibilitychange',checkMidnight)
+window.addEventListener('focus',checkMidnight)
 function render(){
+ const today=renderedDay=madridDay()
  $('#scopeHint').hidden=!(tab===15&&sub===10)
  $('nav').innerHTML=groups.map(i=>'<button data-tab="'+i+'" class="'+(tab===i?'active':'')+'">'+icon(paths[i===15?8:i===16?7:i])+groupTitles[i]+'<span>'+all.filter(x=>matches(x,i)).length+'</span></button>').join('')
  const selectedCity=$('#city').value
@@ -470,13 +488,14 @@ function render(){
  const latest=all.map(x=>x.seen).sort().pop()||''
  $('#date').textContent='Last import · '+latest.split('-').reverse().join('.')+(cloud.active?' · Shared workspace':' · Local database')+(extension?' · Chrome':'')
  const status=+$('#statusFilter').value
- const base=all.filter(x=>matches(x,tab)&&(!status||matches(x,status))&&Object.keys(fields).every(k=>!$('#'+k).value||$('#'+k).value===(x[k]||'unknown'))&&(!$('#city').value||$('#city').value===(cities[x.c]?String(x.c):townOf(x)))&&(tab===11||tab===3&&x.rooms===1||x.rooms>=+$('#rooms').value||(!x.rooms&&+$('#rooms').value<=2))&&x.price<=+$('#price').value&&(!$('#source').value||source(x)===$('#source').value)&&(!$('#limit').checked||!x.limited)&&norm([x.title,x.zone,townOf(x),...x.phones,...x.comments.map(n=>n.text)].join(' ')).includes(norm($('#q').value.trim())))
+ const base=all.filter(x=>inDateRange(x,$('#addedRange').value,today)&&matches(x,tab)&&(!status||matches(x,status))&&Object.keys(fields).every(k=>!$('#'+k).value||$('#'+k).value===(x[k]||'unknown'))&&(!$('#city').value||$('#city').value===(cities[x.c]?String(x.c):townOf(x)))&&(tab===11||tab===3&&x.rooms===1||x.rooms>=+$('#rooms').value||(!x.rooms&&+$('#rooms').value<=2))&&x.price<=+$('#price').value&&(!$('#source').value||source(x)===$('#source').value)&&(!$('#limit').checked||!x.limited)&&norm([x.title,x.zone,townOf(x),...x.phones,...x.comments.map(n=>n.text)].join(' ')).includes(norm($('#q').value.trim())))
  const tabs=views[tab]||[]
  $('#quickTabs').innerHTML=tabs.length?[[0,'All'],...tabs].map(([i,title])=>'<button data-sub="'+i+'" aria-pressed="'+(sub===i)+'">'+title+' · '+(i?base.filter(x=>matches(x,i)).length:base.length)+'</button>').join(''):''
  const rows=base.filter(x=>!sub||matches(x,sub))
- rows.sort([(a,b)=>b.seen.localeCompare(a.seen)||listings.findIndex(v=>v.url===a.url)-listings.findIndex(v=>v.url===b.url),(a,b)=>a.price-b.price,(a,b)=>b.area-a.area][$('#sort').selectedIndex])
- if(tab===13)rows.sort((a,b)=>a.viewing.localeCompare(b.viewing))
- if(sub===12)rows.sort((a,b)=>(a.callback||'9999').localeCompare(b.callback||'9999'))
+ const sortIndex=$('#sort').selectedIndex
+ rows.sort([orderAdded,(a,b)=>a.price-b.price,(a,b)=>b.area-a.area,orderAdded,(a,b)=>orderAdded(a,b,true)][sortIndex])
+ if(!sortIndex&&tab===13)rows.sort((a,b)=>a.viewing.localeCompare(b.viewing))
+ if(!sortIndex&&sub===12)rows.sort((a,b)=>(a.callback||'9999').localeCompare(b.callback||'9999'))
  $('#count').textContent=rows.length+' '+(rows.length===1?'rental':'rentals')
  function card(x){
  const cover=x.photos[0]||photoLinks(x)[0]
@@ -491,6 +510,7 @@ function render(){
  <div><h2>${esc(x.title)}</h2><p>${esc(townOf(x))||'Check city'}${x.zone?' · '+esc(x.zone):''}</p></div>
  <div class="facts">${cover?'':badge}<span>${icon('M2 19V6M2 16h20v3M2 12h20v4M5 12V8h6v4')}${x.rooms?x.rooms+(x.rooms===1?' bed':' beds'):'Beds unknown'}</span>
  ${x.area?'<span>'+icon('M3 3h18v18H3zM3 12h8V3M15 15h6')+x.area+' m²</span>':''}
+ ${addedLabel(x,today)}
  ${x.tag?'<span class="tag '+(x.limited?'warn':'')+'">'+esc(x.tag)+'</span>':''}</div>
  ${x.phones.length||x.comments.length?'<div class="quick">'+(x.phones.length?phoneLink(x.phones[0]):'')+(x.comments.length?'<span>'+esc(x.comments.at(-1).text.slice(0,90))+'</span>':'')+'</div>':''}
  ${x.prices?.length?'<small>Previous rent · €'+esc(x.prices.at(-1).price)+'</small>':''}
@@ -502,9 +522,9 @@ function render(){
   return items.length?'<h2 class="divider">'+name+' <span>'+items.length+'</span></h2>'+items.map(card).join(''):''
  }
  $('#mobileCount').textContent=$('#count').textContent
- const filters=['q','city','statusFilter','parking','furniture','bidet','source'].filter(k=>$('#'+k).value).length+Number(!!$('#limit').checked)+Number(+$('#rooms').value>2)+Number(+$('#price').value<1100)+Number($('#sort').selectedIndex>0)
+ const filters=['q','city','addedRange','statusFilter','parking','furniture','bidet','source'].filter(k=>$('#'+k).value).length+Number(!!$('#limit').checked)+Number(+$('#rooms').value>2)+Number(+$('#price').value<1100)+Number($('#sort').selectedIndex>0)
  $('#filtersToggle').textContent='Filters & sort'+(filters?' · '+filters:'')
- $('#grid').innerHTML=(tab===0&&!sub?block('New',rows.filter(isUntouched))+block('In progress',rows.filter(x=>!isUntouched(x)&&!x.maybe))+block('Maybe',rows.filter(x=>x.maybe)):rows.map(card).join(''))||'<div class="empty">'+(sub===17&&!base.some(isUntouched)?'No new rentals match these filters.':'No matching rentals. Try another filter or list.')+'</div>'
+ $('#grid').innerHTML=(tab===0&&!sub&&!sortIndex?block('New',rows.filter(isUntouched))+block('In progress',rows.filter(x=>!isUntouched(x)&&!x.maybe))+block('Maybe',rows.filter(x=>x.maybe)):rows.map(card).join(''))||'<div class="empty">'+(sub===17&&!base.some(isUntouched)?'No new rentals match these filters.':'No matching rentals. Try another filter or list.')+'</div>'
  activateSaved('#grid',lazyCovers)
 }
 for(const [control,panel] of [['#mapsToggle','#areaBar'],['#filtersToggle','#filters']]){
@@ -594,6 +614,7 @@ function detail(){
  if(option)option.hidden=option.disabled=!x.maybe&&!canDefer(x)
  $('#activity').innerHTML=historyBlock(x)
  $('#summary').innerHTML='<p>'+[esc(townOf(x)),x.price?'€'+x.price+' / month':'',x.rooms?x.rooms+(x.rooms===1?' bedroom':' bedrooms'):''].filter(Boolean).join(' · ')+'</p>'
+ $('#summary').innerHTML+='<p>Added to Flat Radar · '+dateText(firstDay(x))+'<br>Last imported · '+dateText(x.seen)+'</p>'
  if(Array.isArray(x.prices)&&x.prices.length)$('#summary').innerHTML+='<p>Rent history · '+x.prices.map(p=>esc(p.date)+' €'+esc(p.price)).join(' → ')+' → €'+x.price+'</p>'
  $('#validation').innerHTML=needsReview(x)?'<b>'+outside(x)+'</b><p>Outside the main search. Include this rental?</p><div class="row spread"><a target="_blank" rel="noreferrer" href="'+esc(x.url)+'">Check listing ↗</a><button data-decision="no">Not suitable</button><button data-decision="yes">Suitable</button></div>':x.limited?'<b>'+esc(x.reasons.join(' · '))+'</b><p>'+esc(x.terms||x.tag||'Check the original terms.')+'</p><div class="row spread"><a target="_blank" rel="noreferrer" href="'+esc(x.url)+'">Check listing ↗</a>'+(x.reviewed?'Reviewed':'<button data-decision="no">Confirm rejection</button><button data-decision="yes">Suitable</button>')+'</div>':''
  const links=photoLinks(x)
@@ -711,6 +732,8 @@ function validateBackup(data){
 function mergeShared(current,incoming){
  if(!current)return incoming
  const x=structuredClone(current)
+ x.firstSeen=[firstDay(x),firstDay(incoming)].filter(Boolean).sort()[0]||''
+ if(incoming.seen>x.seen)x.seen=incoming.seen
  x.touched=!!(x.touched||incoming.touched)
  if(incoming.manualTown&&!x.manualTown){x.manualTown=true;x.town=incoming.town;x.c=incoming.c}
  if(!advertiser(x)&&advertiser(incoming))x.advertiser=advertiser(incoming)
@@ -763,7 +786,7 @@ async function start(){
    else if(extra[x.url]===x&&x.seen>map.get(x.url).seen)put(fresh(x,map.get(x.url)))
    else if(x.images?.length||x.advertiser)addMissingPictures(map,put,x)
   }
-  for(const row of map.values())if(migrateDecision(row))put(row)
+  for(const row of map.values()){const dated=backfillDay(row);if(migrateDecision(row)||dated)put(row)}
  })
  if(extension)$('#autoCollect').addEventListener('change',()=>findFakeProfiles().catch(fail))
  if(extension)chrome.runtime.onMessage.addListener((msg,sender)=>{
@@ -779,7 +802,13 @@ async function start(){
   if(!rows.length)return
   await localUpdate((map,put)=>rows.forEach(x=>upsert(map,put,x)))
   if(cloud.active&&$('#autoCollect').checked)await cloud.update((map,put)=>{
-   for(const x of rows)if(!addMissingPictures(map,put,x))upsert(map,put,x)
+   for(const x of rows){
+    if(!addMissingPictures(map,put,x))upsert(map,put,x)
+    else{
+     const existing=matching(map,x.url)
+     if(existing.seen<x.seen)put({...existing,firstSeen:firstDay(existing)||firstDay(x),seen:x.seen})
+    }
+   }
   },true)
  })
  window.addEventListener('focus',()=>{if(!document.querySelector('dialog[open]'))update(()=>{})})
@@ -851,7 +880,7 @@ $('#linkForm').onsubmit=async e=>{
   const manual=$('#town').value.trim()
   const town=localTowns.find(t=>manual&&townKey(t)===townKey(manual))||manual||detectTown(url,title)
   const c=cities.indexOf(town)
-  const row={...prior,touched:true,url,title,advertiser:page.advertiser,c,town,manualTown:!!manual,editTown:true,terms,images:page.images||[],price:+$('#cost').value,rooms:+$('#beds').value,area:+$('#size').value,seen:new Date().toLocaleDateString('sv-SE'),...classify(terms+' '+title)}
+  const row={...prior,touched:true,url,title,advertiser:page.advertiser,c,town,manualTown:!!manual,editTown:true,terms,images:page.images||[],price:+$('#cost').value,rooms:+$('#beds').value,area:+$('#size').value,seen:prior?.seen||madridDay(),...classify(terms+' '+title)}
   if(prior?.limited&&!row.reasons.length)row.reasons=prior.reasons
   if(!row.parking)delete row.parking
   if(!row.furniture)delete row.furniture
@@ -915,7 +944,7 @@ $('#detail').addEventListener('paste',async e=>{
  await change(url,x=>x.photos.push(...photos))
 })
 
-start().then(()=>cloud.init()).catch(e=>{
+start().then(()=>{setInterval(checkMidnight,60000);return cloud.init()}).catch(e=>{
  all=listings.map(x=>fresh(x))
  render()
  $('#notice').textContent='Read-only preview. Local database unavailable. Open in a regular Chrome window with storage enabled. '+e.message

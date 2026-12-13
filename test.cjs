@@ -10,6 +10,34 @@ eval(['listings','parser','app'].map(n=>fs.readFileSync(n+'.js','utf8')).join('\
 db=mock
 $('#price').value=1000;$('#rooms').value='2'
 await merge(listings)
+{
+ assert(rejectionReasons.includes('Listing unavailable'))
+ assert.equal(madridDay(new Date('2026-12-12T23:15:00Z')),'2026-12-13')
+ assert.equal(madridDay(new Date('2026-06-02T22:15:00Z')),'2026-06-03')
+ const day='2026-12-13'
+ const sample=fresh({...listings[0],seen:'2026-12-10'})
+ const again=fresh({...listings[0],seen:day},sample)
+ assert.equal(again.firstSeen,'2026-12-10')
+ assert.equal(again.seen,day)
+ assert.equal(fresh({...listings[0],seen:'2026-12-11'},again).seen,day)
+ assert.equal(firstDay({seen:day,prices:[{date:'2026-12-07'}]}),'2026-12-07')
+ assert(addedLabel({seen:day},day).includes('Added today'))
+ assert(addedLabel({seen:'2026-12-12'},day).includes('Added yesterday'))
+ assert(addedLabel({seen:'2025-12-12'},day).includes('12 Dec 2025'))
+ assert(addedLabel({},day).includes('Date unknown'))
+ assert(!inDateRange(again,'3',day))
+ assert(inDateRange(again,'7',day))
+ assert(inDateRange({seen:'2026-12-11'},'3',day))
+ assert(!inDateRange({seen:'2026-12-14'},'7',day))
+ const savedRows=all
+ all=[{...sample,title:'First item',firstSeen:'2025-11-30'},{...sample,title:'Second item',firstSeen:madridDay(),touched:true}]
+ $('#addedRange').value='1';count(1)
+ $('#addedRange').value='';$('#sort').selectedIndex=3;count(2)
+ assert($('#grid').innerHTML.indexOf('First item')>$('#grid').innerHTML.indexOf('Second item'))
+ $('#sort').selectedIndex=4;render()
+ assert($('#grid').innerHTML.indexOf('First item')<$('#grid').innerHTML.indexOf('Second item'))
+ all=savedRows;$('#sort').selectedIndex=0;render()
+}
 function count(n){render();assert.equal($('#count').textContent,n+(n===1?' rental':' rentals'))}
 count(12)
 {

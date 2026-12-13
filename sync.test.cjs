@@ -71,7 +71,7 @@ function device(){
  await b.read()
  assert.equal(b.env.all[0].touched,true)
  assert.equal(b.env.all[0].activity[0].kind,'reply')
- state.rentals.push({url:'old',fit:'no',reviewed:true,flag:{},comments:[{text:'so-so',time:1},{text:'Keep',time:2}],photos:[],activity:[{kind:'reject',note:'so so'}]})
+ state.rentals.push({url:'old',seen:'2026-12-13',prices:[{date:'2026-12-02'}],fit:'no',reviewed:true,flag:{},comments:[{text:'so-so',time:1},{text:'Keep',time:2}],photos:[],activity:[{kind:'reject',note:'so so'}]})
  state.rentals.push({url:'fraud',fit:'no',flag:{},comments:[],photos:[],activity:[{kind:'reject',note:'fake'}]})
  state.revision++
  const prior=state.revision
@@ -83,5 +83,49 @@ function device(){
  assert.equal(state.rentals.find(x=>x.url==='old').comments[0].text,'Keep')
  assert.equal(state.rentals.find(x=>x.url==='old').activity[0].note,'')
  assert.equal(b.env.all.find(x=>x.url==='fraud').fake,true)
+ assert.equal(state.rentals.find(x=>x.url==='old').firstSeen,'2026-12-02')
+ const key='flat-radar-session-v1'
+ function store(){
+  const m=new Map()
+  return {getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}
+ }
+ const persistent=store()
+ const reopen=()=>{
+  const d=device()
+  d.env.localStorage=persistent
+  d.env.sessionStorage=store()
+  d.env.location={reload(){}}
+  return d
+ }
+ const first=reopen()
+ first.$('#password').value='not-saved'
+ await first.connect()
+ assert(!persistent.getItem(key).includes('not-saved'))
+ const next=reopen()
+ await next.env.client.init()
+ assert(next.env.client.active)
+ const old=JSON.parse(persistent.getItem(key))
+ persistent.setItem(key,JSON.stringify({...old,expires_at:1}))
+ const refreshed=reopen()
+ await refreshed.env.client.init()
+ assert(refreshed.env.client.active)
+ assert(JSON.parse(persistent.getItem(key)).expires_at>1)
+ const offline=reopen()
+ offline.env.fetch=async()=>{throw Error('offline')}
+ await offline.env.client.init()
+ assert(!offline.env.client.active)
+ assert(persistent.getItem(key))
+ await refreshed.$('#logout').onclick()
+ assert(!persistent.getItem(key))
+ const after=reopen()
+ await after.env.client.init()
+ assert(!after.env.client.active)
+ const legacy=reopen()
+ legacy.env.sessionStorage.setItem(key,JSON.stringify(old))
+ await legacy.env.client.init()
+ assert(legacy.env.client.active)
+ assert(persistent.getItem(key))
+ assert(!legacy.env.sessionStorage.getItem(key))
+ console.log('PASS · backfill, persistent login, refresh, temporary outage, sign out and legacy session')
  console.log('PASS · two devices, photo round trip, private archive, integrity failure and retry')
 })()

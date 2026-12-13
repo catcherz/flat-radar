@@ -22,18 +22,63 @@ async function request(path,method='GET',body,prefer){
  const text=await r.text()
  if(!r.ok){
   if(path.includes('grant_type=password'))throw Error(r.status===429?'Too many attempts. Try later.':'Could not sign in. Check your Job Radar email and password.')
-  if(r.status===401||path.includes('grant_type=refresh_token'))throw Error('Session expired. Sign out and sign in again.')
+  if(path.includes('grant_type=refresh_token')&&[400,401,403].includes(r.status))throw Object.assign(Error('Session expired. Sign in again.'),{sessionExpired:true})
+  if(r.status===401)throw Error('Access denied. Sign in again.')
   if(r.status===403)throw Error('No Flat Radar access for this account.')
   throw Error('Supabase request failed ('+r.status+'). Try Sync now.')
  }
  return text?JSON.parse(text):null
 }
-function remember(data){
- auth={access_token:data.access_token,refresh_token:data.refresh_token,expires_at:data.expires_at||Date.now()/1000+data.expires_in}
- try{sessionStorage.setItem(sessionKey,JSON.stringify(auth))}catch{}
+let persistent=false
+function readLogin(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(sessionKey)||'null')
+  if(saved?.access_token&&saved.refresh_token&&Number.isFinite(saved.expires_at))return saved
+ }catch{}
+ return null
+}
+function remember(data,loginId=crypto.randomUUID()){
+ auth={loginId,access_token:data.access_token,refresh_token:data.refresh_token,expires_at:data.expires_at||Date.now()/1000+data.expires_in}
+ try{
+  localStorage.setItem(sessionKey,JSON.stringify(auth))
+  persistent=true
+  try{sessionStorage.removeItem(sessionKey)}catch{}
+ }catch{
+  persistent=false
+  try{sessionStorage.setItem(sessionKey,JSON.stringify(auth))}catch{}
+ }
+}
+function clearLogin(){
+ try{if(readLogin()?.loginId===auth?.loginId)localStorage.removeItem(sessionKey)}catch{}
+ try{sessionStorage.removeItem(sessionKey)}catch{}
+}
+function loginLock(fn){
+ const locks=globalThis.navigator?.locks
+ return locks?locks.request(sessionKey,fn):fn()
 }
 async function refresh(){
- if(auth.expires_at<Date.now()/1000+90)remember(await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:auth.refresh_token}))
+ if(!auth)throw Error('Please sign in again.')
+ if(auth.expires_at>Date.now()/1000+90)return
+ await loginLock(async()=>{
+  if(persistent){
+   const latest=readLogin()
+   if(!latest||latest.loginId!==auth?.loginId)throw Error('Sign-in changed. Reload Flat Radar.')
+   auth=latest
+  }
+  if(auth.expires_at>Date.now()/1000+90)return
+  const previous=auth
+  try{
+   const next=await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:previous.refresh_token})
+   if(auth===previous&&(!persistent||readLogin()?.refresh_token===previous.refresh_token))remember(next,previous.loginId)
+   else throw Error('Sign-in changed. Reload Flat Radar.')
+  }catch(e){
+   if(e.sessionExpired&&auth===previous&&(!persistent||readLogin()?.refresh_token===previous.refresh_token)){
+    clearLogin()
+    if(connected)location.reload()
+   }
+   throw e
+  }
+ })
 }
 async function hash(data){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data))
@@ -115,7 +160,7 @@ async function migrateShared(data){
  for(let attempt=0;attempt<3;attempt++){
   const rentals=structuredClone(data.rentals)
   let changed=false
-  for(const x of rentals)if(migrateDecision(x))changed=true
+  for(const x of rentals){if(backfillDay(x))changed=true;if(migrateDecision(x))changed=true}
   if(!changed)return data
   const result=await request('/rest/v1/flat_radar?revision=eq.'+data.revision+'&select=revision','PATCH',{revision:data.revision+1,rentals},'return=representation')
   if(result.length)return {...data,rentals,revision:result[0].revision}
@@ -144,7 +189,7 @@ function draw(){
  $('#notice').textContent=''
  $('#feedback').textContent=''
  if(typeof findFakeProfiles==='function')findFakeProfiles().catch(fail)
- status((rev?'Shared · Synced':'Shared workspace ready')+' · '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+(rev?'':' · Import local data to bring over your changes'))
+ status((persistent?'':'Session only · Browser storage unavailable · ')+(rev?'Shared · Synced':'Shared workspace ready')+' · '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+(rev?'':' · Import local data to bring over your changes'))
 }
 async function pull(force=false){
  await refresh()
@@ -198,7 +243,7 @@ function forget(){
  $('#areaSearch').href=''
  picturesById.clear();idsByData.clear()
  archiveIndex.clear();archiveByListing.clear();fileCache.clear();archiveChecked=0
- try{sessionStorage.removeItem(sessionKey)}catch{}
+ persistent=false
 }
 async function connect(){
  status('Opening shared workspace…')
@@ -249,7 +294,7 @@ async function init(){
   try{
    const data=await request('/auth/v1/token?grant_type=password','POST',{email:$('#email').value.trim(),password:$('#password').value})
    if(!$('#auth').open)return
-   remember(data)
+   await loginLock(()=>remember(data))
    await connect()
    $('#auth').close()
   }catch(e){$('#loginError').textContent=e.message}
@@ -261,17 +306,37 @@ async function init(){
   if(pending){status('Wait for the current sync to finish.');return}
   $('body').inert=true
   status('Signing out…')
-  await request('/auth/v1/logout?scope=local','POST').catch(()=>{})
-  forget()
+  await loginLock(async()=>{
+   clearLogin()
+   await request('/auth/v1/logout?scope=local','POST').catch(()=>{})
+   forget()
+  })
   location.reload()
  }
+ window.addEventListener('storage',e=>{
+  if(e.key!==sessionKey&&e.key!==null)return
+  const latest=readLogin()
+  if(latest&&latest.loginId===auth?.loginId){auth=latest;return}
+  if(persistent||latest)location.reload()
+ })
  window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=''}})
  document.addEventListener('visibilitychange',poll)
  setInterval(poll,15000)
  try{
-  const saved=sessionStorage.getItem(sessionKey)
+  let saved=readLogin()
+  if(!saved){
+   let legacy
+   try{legacy=JSON.parse(sessionStorage.getItem(sessionKey)||'null')}catch{}
+   if(legacy?.access_token&&legacy.refresh_token&&Number.isFinite(legacy.expires_at)){
+    remember(legacy)
+    saved=auth
+   }
+  }else{
+   persistent=true
+   try{sessionStorage.removeItem(sessionKey)}catch{}
+  }
   if(saved){
-   auth=JSON.parse(saved)
+   auth=saved
    $('main').inert=true
    try{await connect()}finally{$('main').inert=false}
   }

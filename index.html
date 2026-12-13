@@ -198,6 +198,10 @@ article footer [data-action=reject]{color:#a03933}
 .moreActions>div{position:absolute;right:0;bottom:100%;z-index:3;display:grid;min-width:172px;padding:6px;border-radius:12px;background:white;border:1px solid var(--line);box-shadow:0 6px 24px #17333826}
 .moreActions button:hover,article footer button:hover{background:#eef6f3}
 @media(max-width:450px){.price{font-size:21px}.price small{font-size:12px}.cardhead,.cardhead>div{gap:4px}.cardhead .budget{font-size:11px}.cardhead button{padding:4px}.cardhead .openLink{font-size:12px}.contactActions{gap:5px}}
+.facts .addedDate{display:inline-flex;align-items:center;color:#577270;margin-left:auto;white-space:nowrap;font-size:12px}
+.facts .addedDate.today{color:#116b58;font-weight:650}
+.facts .addedDate svg{width:15px;height:15px}
+@media(max-width:455px){.facts .addedDate{margin-left:0;flex-basis:100%}}
 </style>
 <aside>
 <div class="brand"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H3Z"/><circle cx="12" cy="14" r="4"/><path d="m12 14 5-5"/></svg>Flat Radar</div>
@@ -227,16 +231,17 @@ article footer [data-action=reject]{color:#a03933}
 <select aria-label="Activity and suitability" id="statusFilter"><option value="">All statuses</option><option value="1">Saved</option><option value="4">Messaged</option><option value="5">Called</option><option value="2">Contacted</option><option value="6">Suitable</option><option value="8">Unreviewed</option></select>
 <select id="price" aria-label="Rent"></select>
 <select id="rooms" aria-label="Bedrooms"><option value="2">2+ bedrooms</option><option value="3">3+ bedrooms</option><option value="4">4+ bedrooms</option></select>
+<select id="addedRange" aria-label="Date added"><option value="">Added · Any date</option><option value="1">Added today</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option></select>
 <select id="parking" aria-label="Parking"></select><select id="furniture" aria-label="Furniture"></select><select id="bidet" aria-label="Bidet"></select><select id="source" aria-label="Source"><option value="">Both sites</option><option>Idealista</option><option>Fotocasa</option></select>
 </div>
 <div class="row spread"><b id="count"></b><label><input id="limit" type="checkbox"> Hide seasonal and student rentals</label>
-<select id="sort" aria-label="Sort by"><option>Newest first</option><option>Lowest rent</option><option>Largest area</option></select></div>
+<select id="sort" aria-label="Sort by"><option>Default order</option><option>Lowest rent</option><option>Largest area</option><option>Newest added first</option><option>Oldest added first</option></select></div>
 </div><p class="usage" style="margin-top:12px;font-size:13px">Use <b>Log message</b> for messages and <b>Log call</b> for each call attempt.</p><div id="scopeHint" hidden><b>Budget review</b>2+ bedrooms · €1,001–€1,100 per month. Choose Suitable to move a rental to Active or Not suitable to decline it.</div><div id="notice" role="alert"></div><div id="grid"></div>
 <p style="margin-top:20px">Check availability and rental terms on the original listing. Sign in to share listings, comments, photos and decisions with the other member.</p>
 <div class="row backup"><button id="backup">Export backup</button><button id="restore">Import backup</button><input id="file" type="file" accept=".json" hidden></div></main>
 <dialog id="auth"><div class="row spread"><h2>Shared rentals</h2><button id="cancelAuth" aria-label="Close">✕</button></div>
 <p>Use your Job Radar account. Both members can view and edit the same rentals, comments, contact details, photos and statuses. Local data stays separate until imported.</p>
-<form id="credentials"><label>Email<input type="email" id="email" required autocomplete="username"></label>
+<p>Stay signed in on this device. Use Sign out on shared devices.</p><form id="credentials"><label>Email<input type="email" id="email" required autocomplete="username"></label>
 <label>Password<input id="password" type="password" required autocomplete="current-password"></label>
 <p id="loginError" role="alert"></p><button class="primary" id="submitLogin">Sign in</button></form></dialog>
 <dialog id="linkDialog"><div class="row spread"><h2>Add a rental</h2><button id="cancelLink" aria-label="Close">✕</button></div>
@@ -280,5 +285,5 @@ article footer [data-action=reject]{color:#a03933}
 <p>Open Fotocasa · Most recent, your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
 <div id="searches"></div><p>Import rentals from your search area, up to €1,100 with at least two bedrooms. Rents above €1,000 go to Budget review for review. Matching links keep your notes.</p>
 <textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
-<script src="listings.js?v=6.6.0"></script><script src="parser.js?v=6.6.0"></script><script src="cloud.js?v=6.6.0"></script><script src="app.js?v=6.6.0"></script>
+<script src="listings.js?v=6.7.0"></script><script src="parser.js?v=6.7.0"></script><script src="cloud.js?v=6.7.0"></script><script src="app.js?v=6.7.0"></script>
 </html>
