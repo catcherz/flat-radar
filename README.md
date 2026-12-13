@@ -11,7 +11,7 @@ Use Add link to save a direct Idealista or Fotocasa rental. Unknown fields can b
 
 Sign in to open Search Idealista with the saved map area. Copy the formatted English or Spanish results into Import. The updated Chrome extension also recognises Idealista area searches. Use Import local data in the extension dashboard to share newly collected listings. Fotocasa · Most recent opens the English Asturias search sorted by publication date. Check city holds unrecognised locations. Review the search area before importing a full province. The same Fotocasa property ID in English and Spanish maps to one rental.
 
-In the signed-in extension dashboard, enable Share new listings from open searches automatically to share newly detected listings as you browse. Keep the extension dashboard open. This does not refresh portal pages or monitor closed searches.
+In the signed-in extension dashboard, enable Share new listings and missing photos automatically to share newly detected listings as you browse. Keep the extension dashboard open. This does not refresh portal pages or monitor closed searches.
 
 MIR, student and temporary rentals are flagged as Not suitable. Open To review → Rental terms, check the listing, then confirm or reverse the result. Manual decisions and parking and furnishing selections persist on reimport. Screening is heuristic. Unknown details need verification.
 
@@ -39,3 +39,5 @@ Download and extract the repository. Open chrome://extensions in developer mode 
 ## Tests
 
 Run `node test.cjs` and `node sync.test.cjs` to test filtering, validation, link handling, comments, backups, manual overrides and synchronisation with simulated clients.
+
+When a saved rental is open on Idealista or Fotocasa, the extension can send available photo links to the open dashboard. It checks the listing ID and ignores unrelated pages. Existing photos and decisions are preserved. In shared mode this requires the automatic sharing checkbox. Reload the portal tabs after updating Chrome extensions. Remote image links can expire.

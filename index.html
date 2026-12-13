@@ -161,7 +161,7 @@ article:has(.facts .new){border-color:#bcd8ad}
 <header><div><h1>Rentals in Asturias</h1><p id="date"></p></div><div class="row"><button id="add">Import</button><button class="primary" id="addLink">＋ Add link</button></div></header>
 <div class="cloudbar"><span id="syncState" role="status">Local only</span><button id="login" disabled>Sign in to sync</button><button id="syncNow" hidden>Sync now</button><button id="move" hidden>Import local data</button><button id="logout" hidden>Sign out</button></div>
 <div id="quickTabs"></div><div class="mobileTools"><button aria-expanded="false" aria-controls="areaBar" id="mapsToggle">Search maps</button><button aria-expanded="false" aria-controls="filters" id="filtersToggle">Filters & sort</button><b id="mobileCount"></b></div><div class="row spread" id="areaBar"><a href="https://www.fotocasa.es/en/rental/homes/asturias-province/all-zones/l?sortType=publicationDate&amp;minRooms=2&amp;maxPrice=1100" target="_blank" rel="noreferrer" class="go">Fotocasa · Most recent ↗</a><a hidden id="areaSearch" class="go" rel="noreferrer" target="_blank">Search Idealista ↗</a><a href="https://www.fotocasa.es/en/rental/homes/oviedo/all-zones/m?maxPrice=1100&amp;minRooms=2" target="_blank" rel="noreferrer">Oviedo map ↗</a><a href="https://www.fotocasa.es/en/rental/homes/gijon/all-zones/m?maxPrice=1100&amp;minRooms=2" target="_blank" rel="noreferrer">Gijón map ↗</a></div>
-<div id="autoBox" hidden><label><input type="checkbox" id="autoCollect"> Share new listings from open searches automatically</label><p>Keep this signed-in extension tab open. Both members will see matching rentals as you browse. Closed searches are not monitored.</p></div>
+<div id="autoBox" hidden><label><input type="checkbox" id="autoCollect"> Share new listings and missing photos automatically</label><p>Keep this signed-in extension tab open. Open a saved listing on the portal to collect available gallery photos. Both members will see them. Closed searches are not monitored.</p></div>
 <section class="hero">
 <svg viewBox="0 0 400 112" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
 <circle cx="305" cy="44" r="28" fill="#ffce88"/>
@@ -232,5 +232,5 @@ article:has(.facts .new){border-color:#bcd8ad}
 <p>Open Fotocasa · Most recent, your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
 <div id="searches"></div><p>Import rentals from your search area, up to €1,100 with at least two bedrooms. Rents above €1,000 go to Budget review for review. Matching links keep your notes.</p>
 <textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
-<script src="listings.js?v=6.1.0"></script><script src="parser.js?v=6.1.0"></script><script src="cloud.js?v=6.1.0"></script><script src="app.js?v=6.1.0"></script>
+<script src="listings.js?v=6.2.0"></script><script src="parser.js?v=6.2.0"></script><script src="cloud.js?v=6.2.0"></script><script src="app.js?v=6.2.0"></script>
 </html>

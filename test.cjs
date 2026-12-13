@@ -173,6 +173,13 @@ function photoPut(x){photoMap.set(x.url,x);writes++}
 for(let i=0;i<2;i++)assert(addMissingPictures(photoMap,photoPut,{...en,images:[secondPhoto]}))
 assert.equal(writes,1)
 assert.deepEqual(photoMap.get(es.url),{...priorPhotos,images:[secondPhoto]})
+assert.equal(detailURL('https://www.idealista.com/en/inmueble/97534843/?x=1'),'https://www.idealista.com/inmueble/97534843/')
+assert.equal(detailURL('https://www.idealista.com/en/areas/alquiler-viviendas/'),'')
+assert.equal(detailURL(en.url+'?x=3'),en.url)
+const galleryRoot={querySelector:()=>({href:es.url}),querySelectorAll:()=>[{...elem,tagName:'IMG',alt:'Photo 1 of flat',closest:()=>null}]}
+assert.deepEqual(listingGallery(galleryRoot,en.url),[secondPhoto])
+assert.deepEqual(listingGallery(galleryRoot,en.url.replace('191637395','191637398')),[])
+assert.deepEqual(listingGallery({...galleryRoot,querySelectorAll:()=>[{...elem,tagName:'IMG',alt:'Photo 1 of flat',closest:()=>true}]},en.url),[])
 console.log('PASS')
 })()
 `)

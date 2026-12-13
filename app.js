@@ -543,6 +543,14 @@ async function start(){
    else if(x.images?.length)addMissingPictures(map,put,x)
   }
  })
+ if(extension)chrome.runtime.onMessage.addListener((msg,sender)=>{
+  if(sender.id!==chrome.runtime.id||msg?.type!=='rental-gallery'||!msg.url||msg.url!==detailURL(sender.url)||!validURL(msg.url)||!Array.isArray(msg.images))return
+  const x={url:msg.url,images:msg.images.slice(0,8).filter(photoURL)}
+  if(!x.images.length||!matching(new Map(all.map(r=>[r.url,r])),x.url))return
+  const save=(map,put)=>addMissingPictures(map,put,x)
+  if(cloud.active){if($('#autoCollect').checked)cloud.update(save,true).catch(fail)}
+  else localUpdate(save).catch(fail)
+ })
  if(extension)chrome.storage.onChanged.addListener(async changes=>{
   const rows=Object.values(changes).map(c=>c.newValue).filter(x=>x&&x.rooms>=2&&validURL(x.url))
   if(!rows.length)return

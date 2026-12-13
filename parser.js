@@ -95,3 +95,25 @@ function resultPhotos(box,link,url){
  if(ids.size!==1||!url.includes('/'+[...ids][0]+'/'))return []
  return pictures(article)
 }
+
+function detailURL(href){
+ try{
+  const {origin,pathname}=new URL(href)
+  if(origin==='https://www.idealista.com'&&/^\/(?:en\/)?inmueble\/\d+\/?$/.test(pathname))return origin+pathname.replace('/en/','/').replace(/\/?$/,'/')
+  if(origin==='https://www.fotocasa.es'&&/^\/(?:es\/alquiler\/vivienda|en\/rental\/home)\/[a-z0-9-]+\/[^/]+\/\d+\/d\/?$/.test(pathname))return origin+pathname.replace(/\/$/,'')
+ }catch{}
+ return ''
+}
+function listingGallery(root,url){
+ if(!url)return []
+ const canonical=root.querySelector('link[rel="canonical"]')?.href
+ if(canonical&&rentalKey(detailURL(canonical))!==rentalKey(url))return []
+ const ideal=url.startsWith('https://www.idealista.com/')
+ const nodes=[...root.querySelectorAll('meta[property="og:image"],img')].filter(el=>{
+  if(el.tagName==='META')return true
+  if(el.closest('article,aside,[class*="recommend"],[class*="similar"]'))return false
+  if(!ideal)return /^(Photo|Foto) \d+ /i.test(el.alt||'')
+  return !!el.closest('#main-multimedia, #multimedia-container, .detail-multimedia, .multimedia-container, [class*="gallery"], [class*="Gallery"]')
+ })
+ return pictures({querySelectorAll:()=>nodes}).filter(u=>new URL(u).hostname.endsWith(ideal?'.idealista.com':'.fotocasa.es'))
+}

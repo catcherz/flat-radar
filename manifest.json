@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Flat Radar \u00b7 Asturias",
-  "version": "6.1",
+  "version": "6.2",
   "permissions": [
     "storage"
   ],
@@ -22,7 +22,11 @@
         "https://www.idealista.com/areas/alquiler-viviendas/*",
         "https://www.fotocasa.es/en/rental/homes/asturias-province/*",
         "https://www.fotocasa.es/en/rental/homes/oviedo/*",
-        "https://www.fotocasa.es/en/rental/homes/gijon/*"
+        "https://www.fotocasa.es/en/rental/homes/gijon/*",
+        "https://www.idealista.com/inmueble/*",
+        "https://www.idealista.com/en/inmueble/*",
+        "https://www.fotocasa.es/en/rental/home/*",
+        "https://www.fotocasa.es/es/alquiler/vivienda/*"
       ],
       "js": [
         "parser.js",
