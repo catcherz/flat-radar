@@ -59,6 +59,6 @@ Set Bidet to Yes, No or Unknown on a card. In Filters, Bidet shows all three gro
 
 ### Dates
 
-Added is the first recorded day in Flat Radar. Older records fall back to the earliest available import or rent history date. Last imported is the latest recorded import. Editing a card preserves these dates. The date filters count calendar days in Madrid including today. Default order keeps the activity groups and appointment queues. Choose Newest added first or Oldest added first for a single chronological list.
+Added is the first recorded day in Flat Radar. Older records fall back to the earliest available import or rent history date. Last imported is the latest recorded import. Editing a card preserves these dates. The date filters count calendar days in Madrid including today. Default order keeps the activity groups and appointment queues. Choose Date added · Newest first or Date added · Oldest first for a single chronological list.
 
 Select Listing unavailable under Reject if the original listing can no longer be opened.

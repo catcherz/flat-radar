@@ -235,13 +235,13 @@ article footer [data-action=reject]{color:#a03933}
 <select id="parking" aria-label="Parking"></select><select id="furniture" aria-label="Furniture"></select><select id="bidet" aria-label="Bidet"></select><select id="source" aria-label="Source"><option value="">Both sites</option><option>Idealista</option><option>Fotocasa</option></select>
 </div>
 <div class="row spread"><b id="count"></b><label><input id="limit" type="checkbox"> Hide seasonal and student rentals</label>
-<select id="sort" aria-label="Sort by"><option>Default order</option><option>Lowest rent</option><option>Largest area</option><option>Newest added first</option><option>Oldest added first</option></select></div>
+<select id="sort" aria-label="Sort by"><option>Default order</option><option>Lowest rent</option><option>Largest area</option><option>Date added · Newest first</option><option>Date added · Oldest first</option></select></div>
 </div><p class="usage" style="margin-top:12px;font-size:13px">Use <b>Log message</b> for messages and <b>Log call</b> for each call attempt.</p><div id="scopeHint" hidden><b>Budget review</b>2+ bedrooms · €1,001–€1,100 per month. Choose Suitable to move a rental to Active or Not suitable to decline it.</div><div id="notice" role="alert"></div><div id="grid"></div>
 <p style="margin-top:20px">Check availability and rental terms on the original listing. Sign in to share listings, comments, photos and decisions with the other member.</p>
 <div class="row backup"><button id="backup">Export backup</button><button id="restore">Import backup</button><input id="file" type="file" accept=".json" hidden></div></main>
 <dialog id="auth"><div class="row spread"><h2>Shared rentals</h2><button id="cancelAuth" aria-label="Close">✕</button></div>
 <p>Use your Job Radar account. Both members can view and edit the same rentals, comments, contact details, photos and statuses. Local data stays separate until imported.</p>
-<p>Stay signed in on this device. Use Sign out on shared devices.</p><form id="credentials"><label>Email<input type="email" id="email" required autocomplete="username"></label>
+<p>You’ll stay signed in on this device after closing the site. On shared devices, choose Sign out when you finish.</p><form id="credentials"><label>Email<input type="email" id="email" required autocomplete="username"></label>
 <label>Password<input id="password" type="password" required autocomplete="current-password"></label>
 <p id="loginError" role="alert"></p><button class="primary" id="submitLogin">Sign in</button></form></dialog>
 <dialog id="linkDialog"><div class="row spread"><h2>Add a rental</h2><button id="cancelLink" aria-label="Close">✕</button></div>
