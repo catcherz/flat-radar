@@ -50,7 +50,7 @@ function parseListings(root,base=''){
       if(!price||price>1100||+rooms[1]<2)break
       const info=classify(t+(foto?' '+u.pathname.split('/').filter(Boolean).at(-3).replaceAll('-',' '):'')),limited=!!info.reasons.length
       const portalPhones=Array.from(box.querySelectorAll('a[href^="tel:"]'),link=>link.getAttribute('href').slice(4).replace(/[ ().-]/g,'')).filter(v=>/^(?:\+34)?[6789]\d{8}$/.test(v))
-      found.set(rentalKey(url),{url,title,...info,images:resultPhotos(box,a,url),portalPhones,town,c:localTowns.slice(0,2).indexOf(town),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),limited,tag:limited?'Check rental terms':'',seen:new Date().toLocaleDateString('sv-SE')})
+      found.set(rentalKey(url),{url,title,...info,images:resultPhotos(box,a,url),advertiser:advertiserFrom(a.closest?.("article")||box,url),portalPhones,town,c:localTowns.slice(0,2).indexOf(town),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),limited,tag:limited?'Check rental terms':'',seen:new Date().toLocaleDateString('sv-SE')})
       break
     }
   }
@@ -116,4 +116,67 @@ function listingGallery(root,url){
   return !!el.closest('#main-multimedia, #multimedia-container, .detail-multimedia, .multimedia-container, [class*="gallery"], [class*="Gallery"]')
  })
  return pictures({querySelectorAll:()=>nodes}).filter(u=>new URL(u).hostname.endsWith(ideal?'.idealista.com':'.fotocasa.es'))
+}
+
+// A profile key belongs to one portal. Never infer identity from a display name.
+function profileFromLink(value,listing,name=''){
+ try{
+  const base=new URL(listing), u=new URL(value,base)
+  if(u.protocol!=='https:'||u.hostname.replace(/^www\./,'')!==base.hostname.replace(/^www\./,''))return null
+  const m=u.pathname.match(/^\/(?:[a-z]{2}\/)?pro\/([a-z0-9][a-z0-9_-]{1,119})(?:\/|$)/i)
+  if(!m)return null
+  const slug=m[1].toLowerCase()
+  const ideal=base.hostname.endsWith('.idealista.com')
+  return {key:(ideal?'idealista:':'fotocasa:')+slug,url:base.origin+(ideal?'/pro/':'/es/pro/')+slug+'/',name:String(name||'').trim().replace(/\s+/g,' ').slice(0,100)}
+ }catch{return null}
+}
+function advertiserFrom(root,url){
+ if(!root?.querySelectorAll)return null
+ if(root.nodeType===1){
+  const ids=new Set()
+  for(const a of root.querySelectorAll('a[href]')){
+   try{const id=detailURL(new URL(a.getAttribute('href'),url).href);if(id)ids.add(rentalKey(id))}catch{}
+  }
+  if(ids.size>1||ids.size===1&&!ids.has(rentalKey(url)))return null
+ }
+ const canonical=root.querySelector?.('link[rel="canonical"]')?.getAttribute('href')
+ if(canonical){
+  try{if(rentalKey(detailURL(new URL(canonical,url).href))!==rentalKey(url))return null}catch{return null}
+ }
+ const found=new Map()
+ for(const a of root.querySelectorAll('a[href*="/pro/"]')){
+  if(a.closest?.('footer,nav,[class*="recommend"],[class*="similar"],[class*="related"]'))continue
+  if(root.nodeType===9||root.nodeType===11){
+   if(!a.closest?.('[class*="advertiser" i],[class*="agency" i],[class*="contact" i],[class*="professional" i],[class*="publisher" i],[class*="provider" i],[class*="seller" i],[data-testid*="advertiser" i],[data-testid*="agency" i],[data-testid*="contact" i],#contact-container,.professional-name'))continue
+  }
+  const ad=profileFromLink(a.getAttribute('href'),url,a.querySelector?.('img[alt]')?.getAttribute('alt')||a.textContent)
+  if(ad&&(!found.has(ad.key)||!found.get(ad.key).name))found.set(ad.key,ad)
+ }
+ return found.size===1?[...found.values()][0]:null
+}
+function decisionMarker(value){
+ const t=typeof value==='string'?value.trim():''
+ if(/^so(?:\s*[-‐‑‒–—]+\s*|\s+)so[.!]*$/i.test(t))return 'maybe'
+ if(/^fake[.!]*$/i.test(t))return 'fake'
+ return ''
+}
+function withoutMaybe(text){
+ if(typeof text!=='string')return text
+ const kept=text.split(/\r?\n/).filter(line=>decisionMarker(line)!=='maybe')
+ return kept.length===text.split(/\r?\n/).length?text:kept.join('\n').trim()
+}
+function migrateDecision(x){
+ if(!x||!x.flag||!Array.isArray(x.comments))return false
+ const events=x.activity||[]
+ const last=[...events].reverse().find(e=>['reject','reopen','visit','declined'].includes(e.kind))
+ const notes=[...x.comments.map(n=>n.text),...(last?.kind==='reject'?[last.note]:[])].flatMap(t=>String(t||'').split(/\r?\n/))
+ if(x.fake===undefined&&notes.some(n=>decisionMarker(n)==='fake')&&!x.declined&&!x.viewing&&last?.kind!=='reopen'){
+  x.fake=true;x.watch=true;x.maybe=false;x.fit='no';x.reviewed=true;x.todo=false;x.callback='';x.touched=true
+  return true
+ }
+ if(x.fake||x.declined||x.viewing||x.rooms===1||x.fit!=='no'||!notes.some(n=>decisionMarker(n)==='maybe'))return false
+ x.comments=x.comments.map(n=>({...n,text:withoutMaybe(n.text)})).filter(n=>n.text)
+ for(const e of events)if(e.kind==='reject'&&e.note)e.note=withoutMaybe(e.note)
+ x.maybe=true;x.fit='';x.reviewed=true;x.touched=true;x.flag[3]=false
+ return true
 }

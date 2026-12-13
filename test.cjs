@@ -197,6 +197,74 @@ await loadSaved(testImage)
 assert.equal(testImage.src,'data:image/jpeg;base64,YQ==')
 cloud.active=false
 assert(!photoAttr(link).includes('data-archived'))
+const closedSample=fresh({...listings[0],price:1090})
+closedSample.fit='no';closedSample.reviewed=true
+closedSample.comments=[{text:' SO – so. ',time:1},{text:'Keep my parking note',time:2}]
+closedSample.activity=[ev('missed'),{...ev('reject',false),note:'so-so'}]
+assert(migrateDecision(closedSample))
+assert(!migrateDecision(closedSample))
+assert.deepEqual(closedSample.comments,[{text:'Keep my parking note',time:2}])
+assert.equal(closedSample.activity[0].note,'Test')
+assert.equal(closedSample.activity[1].note,'')
+assert(matches(closedSample,19)&&matches(closedSample,0)&&!matches(closedSample,16)&&!isUntouched(closedSample))
+assert(fresh(listings[0],closedSample).maybe)
+const refused=fresh(listings[1])
+refused.comments=[{text:'so-so',time:1}]
+logEvent(refused,ev('declined'))
+assert(!migrateDecision(refused))
+assert.equal(refused.comments.length,1)
+const oldFlag=fresh(listings[0])
+oldFlag.fit='no';oldFlag.comments=[{text:'Fake!',time:1}]
+assert(migrateDecision(oldFlag))
+assert(matches(oldFlag,21)&&matches(oldFlag,16)&&!matches(oldFlag,7))
+assert.equal(oldFlag.comments[0].text,'Fake!')
+const adA=profileFromLink('/pro/demo-agent/alquiler-viviendas/',oldFlag.url,'Demo')
+assert.equal(adA.key,'idealista:demo-agent')
+assert(!profileFromLink('https://www.fotocasa.es/es/pro/demo-agent/',oldFlag.url))
+const adB=profileFromLink('/es/pro/demo-agent/',en.url,'Demo')
+const ref={...oldFlag,advertiser:adA}
+const same={...fresh(listings[1]),advertiser:adA}
+const different={...fresh(en),advertiser:adB}
+all=[ref,same,different]
+assert.equal(watchedBy(same),ref)
+assert(matches(same,15)&&matches(same,20)&&!matches(same,0))
+assert(!watchedBy(different))
+assert(!watchedBy(fresh(listings[1])))
+same.trustedProfile=adA.key
+assert(matches(same,0))
+same.trustedProfile=''
+ref.watch=false
+assert(matches(same,0))
+ref.watch=true
+assert.equal(fresh(listings[0],ref).advertiser.key,adA.key)
+const anchor=href=>({getAttribute:()=>href,textContent:'Agent'})
+assert.equal(advertiserFrom({querySelectorAll:()=>[anchor('/pro/demo-agent/')]},oldFlag.url).key,adA.key)
+assert.equal(advertiserFrom({querySelectorAll:()=>[anchor('/pro/demo-agent/'),anchor('/pro/other/')]},oldFlag.url),null)
+logEvent(ref,ev('reopen',false))
+assert(!migrateDecision(ref)&&!ref.fake)
+markMaybe(ref,true)
+assert(ref.maybe)
+logEvent(ref,ev('visit',false,'2027-01-05T17:00'))
+assert(!ref.maybe&&matches(ref,13))
+const historical=fresh(listings[0])
+historical.fit='no';historical.comments=[{text:'so-so'+String.fromCharCode(10)+'Keep my note',time:2}]
+assert(migrateDecision(historical))
+assert.equal(historical.comments[0].text,'Keep my note')
+assert.equal(decisionMarker('not fake'), '')
+const flagged=fresh(listings[0])
+markFake(flagged);all=[flagged,same];same.trustedProfile=''
+const previousPage=portalPage
+window.fetch=()=>{}
+portalPage=async url=>({advertiser:adA})
+cloud.active=true
+cloud.update=async fn=>fn(new Map(all.map(x=>[x.url,x])),row=>{all=all.map(x=>row.url===x.url?row:x)})
+await findFakeProfiles()
+assert.equal(advertiser(all[0]).key,adA.key)
+assert.equal(sectionOf(same),15)
+assert.equal(matches(same,20),true)
+assert.equal(matches(same,21),false)
+assert.equal(isUntouched(same),true)
+portalPage=previousPage
 console.log('PASS')
 })()
 `)

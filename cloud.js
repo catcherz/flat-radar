@@ -110,6 +110,19 @@ async function getWorkspace(full){
  if(rows.length!==1)throw Error('This account has no shared Flat Radar workspace.')
  return rows[0]
 }
+async function migrateShared(data){
+ // Work directly on the stored rows so photo references and unrecognised fields survive intact.
+ for(let attempt=0;attempt<3;attempt++){
+  const rentals=structuredClone(data.rentals)
+  let changed=false
+  for(const x of rentals)if(migrateDecision(x))changed=true
+  if(!changed)return data
+  const result=await request('/rest/v1/flat_radar?revision=eq.'+data.revision+'&select=revision','PATCH',{revision:data.revision+1,rentals},'return=representation')
+  if(result.length)return {...data,rentals,revision:result[0].revision}
+  data=await getWorkspace(true)
+ }
+ throw Error('Concurrent edits during review. Please sync again.')
+}
 async function decode(data){
  const link=data.idealista_search
  const allowed=typeof link==='string'&&link.startsWith('https://www.idealista.com/en/areas/alquiler-viviendas/')
@@ -130,6 +143,7 @@ function draw(){
  if($('#detail').open&&record())detail()
  $('#notice').textContent=''
  $('#feedback').textContent=''
+ if(typeof findFakeProfiles==='function')findFakeProfiles().catch(fail)
  status((rev?'Shared · Synced':'Shared workspace ready')+' · '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+(rev?'':' · Import local data to bring over your changes'))
 }
 async function pull(force=false){
@@ -137,7 +151,7 @@ async function pull(force=false){
  const photosChanged=(force||Date.now()-archiveChecked>120000)?await loadArchive():false
  if(photosChanged)draw()
  if(!force&&(await getWorkspace(false)).revision===rev){if($('#syncState').className==='error')status('Connected · Check any failed changes');return}
- const data=await getWorkspace(true)
+ const data=await migrateShared(await getWorkspace(true))
  const rows=await decode(data)
  rev=data.revision;all=rows
  const keep=new Set(data.rentals.flatMap(x=>x.photos))
@@ -192,7 +206,7 @@ async function connect(){
  const previous=all
  try{
   await refresh()
-  const data=await getWorkspace(true)
+  const data=await migrateShared(await getWorkspace(true))
   const rows=await decode(data)
   await loadArchive()
   connected=true;rev=data.revision;all=rows

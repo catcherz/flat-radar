@@ -151,6 +151,12 @@ article:has(.facts .new){border-color:#bcd8ad}
  #quickTabs button{flex:auto}
  #grid{gap:12px}
 }
+.decisionRow,.radarFlag .row,#advertiserInfo .row{display:flex;flex-wrap:wrap;gap:8px}
+.decisionRow button,.radarFlag button{padding:7px 10px;min-height:36px;font-size:13px}
+.decisionRow .maybeButton,.badge.soft{background:#fff3dc;color:#805013;border-color:#ecd8ae}
+.decisionRow [data-action=fake]{color:#923a32;margin-left:auto}
+.radarFlag{display:grid;gap:7px;background:#ffefeb;color:#923a32;padding:12px;border-radius:12px;overflow-wrap:anywhere}
+#advertiserInfo{overflow-wrap:anywhere}
 </style>
 <aside>
 <div class="brand"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H3Z"/><circle cx="12" cy="14" r="4"/><path d="m12 14 5-5"/></svg>Flat Radar</div>
@@ -161,7 +167,7 @@ article:has(.facts .new){border-color:#bcd8ad}
 <header><div><h1>Rentals in Asturias</h1><p id="date"></p></div><div class="row"><button id="add">Import</button><button class="primary" id="addLink">＋ Add link</button></div></header>
 <div class="cloudbar"><span id="syncState" role="status">Local only</span><button id="login" disabled>Sign in to sync</button><button id="syncNow" hidden>Sync now</button><button id="move" hidden>Import local data</button><button id="logout" hidden>Sign out</button></div>
 <div id="quickTabs"></div><div class="mobileTools"><button aria-expanded="false" aria-controls="areaBar" id="mapsToggle">Search maps</button><button aria-expanded="false" aria-controls="filters" id="filtersToggle">Filters & sort</button><b id="mobileCount"></b></div><div class="row spread" id="areaBar"><a href="https://www.fotocasa.es/en/rental/homes/asturias-province/all-zones/l?sortType=publicationDate&amp;minRooms=2&amp;maxPrice=1100" target="_blank" rel="noreferrer" class="go">Fotocasa · Most recent ↗</a><a hidden id="areaSearch" class="go" rel="noreferrer" target="_blank">Search Idealista ↗</a><a href="https://www.fotocasa.es/en/rental/homes/oviedo/all-zones/m?maxPrice=1100&amp;minRooms=2" target="_blank" rel="noreferrer">Oviedo map ↗</a><a href="https://www.fotocasa.es/en/rental/homes/gijon/all-zones/m?maxPrice=1100&amp;minRooms=2" target="_blank" rel="noreferrer">Gijón map ↗</a></div>
-<div id="autoBox" hidden><label><input type="checkbox" id="autoCollect"> Share new listings and missing photos automatically</label><p>Keep this signed-in extension tab open. Open a saved listing on the portal to collect available gallery photos. Both members will see them. Closed searches are not monitored.</p></div>
+<div id="autoBox" hidden><label><input type="checkbox" id="autoCollect"> Share listings, photos and advertiser profiles automatically</label><p>Keep this signed-in extension tab open. Open a saved listing on the portal to collect available photos and its advertiser profile. Both members will see them. Closed searches are not monitored.</p></div>
 <section class="hero">
 <svg viewBox="0 0 400 112" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
 <circle cx="305" cy="44" r="28" fill="#ffce88"/>
@@ -216,8 +222,8 @@ article:has(.facts .new){border-color:#bcd8ad}
 <dialog id="detail" aria-labelledby="name">
 <div class="row spread"><h2 id="name"></h2><button id="done" aria-label="Close">✕</button></div>
 <div id="summary"></div><button id="editLink">Edit listing</button><div id="validation"></div>
-<label id="fitWrap">Suitability<select id="fitDetail"><option value="">Unreviewed</option><option value="yes">Suitable</option><option value="no">Not suitable</option></select></label>
-<div id="activity"></div>
+<label id="fitWrap">Suitability<select id="fitDetail"><option value="">Unreviewed</option><option value="maybe">Maybe</option><option value="yes">Suitable</option><option value="no">Not suitable</option></select></label>
+<div id="advertiserInfo"></div><div id="activity"></div>
 <h3>Phone numbers</h3><div id="numbers"></div>
 <form id="phoneForm" class="row"><input id="phone" type="tel" placeholder="+34 …" aria-label="Phone number" maxlength="30" required><button>Add number</button></form>
 <div class="row spread"><h3>Photos</h3><button id="upload">＋ Add photos</button></div>
@@ -232,5 +238,5 @@ article:has(.facts .new){border-color:#bcd8ad}
 <p>Open Fotocasa · Most recent, your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
 <div id="searches"></div><p>Import rentals from your search area, up to €1,100 with at least two bedrooms. Rents above €1,000 go to Budget review for review. Matching links keep your notes.</p>
 <textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
-<script src="listings.js?v=6.3.0"></script><script src="parser.js?v=6.3.0"></script><script src="cloud.js?v=6.3.0"></script><script src="app.js?v=6.3.0"></script>
+<script src="listings.js?v=6.4.0"></script><script src="parser.js?v=6.4.0"></script><script src="cloud.js?v=6.4.0"></script><script src="app.js?v=6.4.0"></script>
 </html>

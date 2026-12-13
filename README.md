@@ -11,7 +11,7 @@ Use Add link to save a direct Idealista or Fotocasa rental. Unknown fields can b
 
 Sign in to open Search Idealista with the saved map area. Copy the formatted English or Spanish results into Import. The updated Chrome extension also recognises Idealista area searches. Use Import local data in the extension dashboard to share newly collected listings. Fotocasa · Most recent opens the English Asturias search sorted by publication date. Check city holds unrecognised locations. Review the search area before importing a full province. The same Fotocasa property ID in English and Spanish maps to one rental.
 
-In the signed-in extension dashboard, enable Share new listings and missing photos automatically to share newly detected listings as you browse. Keep the extension dashboard open. This does not refresh portal pages or monitor closed searches.
+In the signed-in extension dashboard, enable Share listings, photos and advertiser profiles automatically to share newly detected listings as you browse. Keep the extension dashboard open. This does not refresh portal pages or monitor closed searches.
 
 MIR, student and temporary rentals are flagged as Not suitable. Open To review → Rental terms, check the listing, then confirm or reverse the result. Manual decisions and parking and furnishing selections persist on reimport. Screening is heuristic. Unknown details need verification.
 
@@ -41,3 +41,11 @@ Download and extract the repository. Open chrome://extensions in developer mode 
 Run `node test.cjs` and `node sync.test.cjs` to test filtering, validation, link handling, comments, backups, manual overrides and synchronisation with simulated clients.
 
 When a saved rental is open on Idealista or Fotocasa, the extension can send available photo links to the open dashboard. It checks the listing ID and ignores unrelated pages. Existing photos and decisions are preserved. In shared mode this requires the automatic sharing checkbox. Reload the portal tabs after updating Chrome extensions. Remote image links can expire.
+
+## Maybe and advertiser review
+
+Active → Maybe holds backup options. On opening a workspace the app moves your rejected listings marked with a separate “so-so” comment or rejection note to Maybe, removing only the marker lines. It preserves other notes, history, appointments and owner refusals. The shared migration checks the revision before saving and retries concurrent changes. Archived one-bedroom listings stay archived.
+
+Closed → Fake records manual flags and existing “fake” markers. On sign-in Flat Radar tries to read the public advertiser profile for these listings. GitHub Pages requests may be blocked by portal access rules. Use the signed-in extension with automatic sharing enabled to collect available profiles from opened listings and search results. The extension also checks email imports for a watched portal. You can paste a profile URL in Details. Unknown names, ambiguous profiles and phone numbers never trigger a match.
+
+To review → Flagged advertisers shows matches by portal and profile. Keep this listing exempts just that rental. Stop watching advertiser clears matching alerts without removing manual flags. The flags stay inside the shared collection.

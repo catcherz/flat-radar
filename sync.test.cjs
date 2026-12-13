@@ -31,7 +31,7 @@ async function fetchModel(path,init){
 function device(){
  const nodes={},$=key=>nodes[key]??={value:'',open:false,close(){this.open=false},showModal(){this.open=true}}
  const env={console,crypto,atob,photoURL:s=>s===src,structuredClone,TextEncoder,AbortSignal,URL,fetch:fetchModel,document:{addEventListener(){},querySelector:()=>null},window:{addEventListener(){}},sessionStorage:{getItem(){},setItem(){},removeItem(){}},setInterval(){},$,all:[],tab:0,selected:'',render(){},listings:[{url:'demo',photos:[],comments:[]}],fresh:x=>structuredClone(x),validateBackup:x=>x.rows,validImage:x=>x.startsWith('data:image/')}
- vm.runInNewContext(fs.readFileSync('cloud.js','utf8')+';this.client=cloud',env)
+ vm.runInNewContext(fs.readFileSync('parser.js','utf8')+'\n'+fs.readFileSync('cloud.js','utf8')+';this.client=cloud',env)
  return {env,$,async connect(){await env.client.init();$('#login').onclick();await $('#credentials').onsubmit({preventDefault(){}});assert(env.client.active)},write:fn=>env.client.update((map,put)=>{let x=map.get('demo');fn(x);put(x)}),read:()=>$('#syncNow').onclick()}
 }
 ;(async()=>{
@@ -69,5 +69,17 @@ function device(){
  await b.read()
  assert.equal(b.env.all[0].touched,true)
  assert.equal(b.env.all[0].activity[0].kind,'reply')
+ state.rentals.push({url:'old',fit:'no',reviewed:true,flag:{},comments:[{text:'so-so',time:1},{text:'Keep',time:2}],photos:[],activity:[{kind:'reject',note:'so so'}]})
+ state.rentals.push({url:'fraud',fit:'no',flag:{},comments:[],photos:[],activity:[{kind:'reject',note:'fake'}]})
+ state.revision++
+ const prior=state.revision
+ await a.read()
+ await b.read()
+ assert.equal(state.revision,prior+1)
+ assert.equal(b.env.all.find(x=>x.url==='old').maybe,true)
+ assert.equal(state.rentals.find(x=>x.url==='old').comments.length,1)
+ assert.equal(state.rentals.find(x=>x.url==='old').comments[0].text,'Keep')
+ assert.equal(state.rentals.find(x=>x.url==='old').activity[0].note,'')
+ assert.equal(b.env.all.find(x=>x.url==='fraud').fake,true)
  console.log('PASS · two devices, photo round trip, private archive, integrity failure and retry')
 })()

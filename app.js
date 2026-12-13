@@ -47,7 +47,7 @@ function fresh(x,old={}){
  const prices=[...(old.prices||[])]
  if(old.price&&old.price!==x.price&&x.price)prices.push({price:old.price,date:old.seen})
  const phones=(x.portalPhones||[]).filter(validPhone).filter(p=>!old.ignored?.includes(p))
- return enrich({...x,touched:!!(old.touched||x.touched),activity:old.activity||[],todo:!!old.todo,viewing:old.viewing||'',callback:old.callback||'',declined:!!old.declined,legacyCall:old.legacyCall,prices:prices.slice(-30),firstSeen:old.firstSeen||old.seen||x.seen,images:[...(x.images||[]),...(old.images||[])],terms:x.terms??old.terms,
+ return enrich({...x,advertiser:advertiser(old)||advertiser(x),fake:old.fake??x.fake,watch:old.watch??x.watch,maybe:old.maybe??x.maybe,trustedProfile:old.trustedProfile??x.trustedProfile,touched:!!(old.touched||x.touched),activity:old.activity||[],todo:!!old.todo,viewing:old.viewing||'',callback:old.callback||'',declined:!!old.declined,legacyCall:old.legacyCall,prices:prices.slice(-30),firstSeen:old.firstSeen||old.seen||x.seen,images:[...(x.images||[]),...(old.images||[])],terms:x.terms??old.terms,
   parking:old.manualParking?old.parking:x.parking||old.parking,manualParking:old.manualParking,
   furniture:old.manualFurniture?old.furniture:x.furniture||old.furniture,manualFurniture:old.manualFurniture,
   reviewed:old.reviewed,flag:old.flag||{},fit:old.reviewed?old.fit:'',phones:[...new Set([...(old.phones||[]),...phones])],ignored:old.ignored||[],photos:old.photos||[],comments:old.comments||[]})
@@ -92,7 +92,7 @@ window.addEventListener('unhandledrejection',e=>fail(e.reason))
 function outside(x){
  return [x.rooms===1?'1 bedroom':'',x.price>1000?'€'+(x.price-1000)+' over budget':''].filter(Boolean).join(' · ')
 }
-function needsReview(x){return x.rooms!==1&&!x.fit&&x.price>1000}
+function needsReview(x){return !x.maybe&&x.rooms!==1&&!x.fit&&x.price>1000}
 labels.push('Need to call','Viewings','They declined')
 const calendarPath='M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2'
 paths.push(paths[5],calendarPath,paths[7])
@@ -109,7 +109,8 @@ function stamp(ms){
  return new Date(ms).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'})
 }
 function setFit(x,value){
- x.fit=value;x.reviewed=true
+ x.fit=value;x.reviewed=true;x.maybe=false
+ if(value!=='no'&&x.fake)x.fake=false
  if(value==='no'){x.todo=false;x.viewing='';x.callback=''}
 }
 function logEvent(x,event){
@@ -170,6 +171,79 @@ function downloadVisit(x){
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
  }catch(e){alert(e.message)}
 }
+function advertiser(x){return x?.advertiser?.url?profileFromLink(x.advertiser.url,x.url,x.advertiser.name):null}
+function watchedBy(x){
+ const key=advertiser(x)?.key
+ if(!key||x.fake||x.trustedProfile===key)return null
+ return all.find(r=>r.fake&&r.watch!==false&&advertiser(r)?.key===key)||null
+}
+function markFake(x){
+ setFit(x,'no')
+ x.fake=true;x.watch=true;x.maybe=false;x.declined=false;x.trustedProfile=''
+}
+function markMaybe(x,on){
+ if(x.declined||x.viewing||x.fake)return
+ setFit(x,'')
+ x.maybe=on;x.touched=true;x.flag[3]=false
+}
+function decisionPanel(x){
+ const ad=advertiser(x),ref=watchedBy(x)
+ const button=(act,title)=>'<button data-action="'+act+'">'+title+'</button>'
+ const profile=ad?'<a target="_blank" rel="noreferrer" href="'+esc(ad.url)+'">'+esc(ad.name||ad.key)+' ↗</a>':'Advertiser unknown'
+ if(x.fake)return '<div class="radarFlag"><b>Fake · Flagged by us</b><div>'+profile+'</div><div class="row">'+(ad?button('watch',x.watch===false?'Watch advertiser':'Stop watching advertiser'):button('lookup','Check advertiser'))+'</div></div>'
+ if(ref)return '<div class="radarFlag"><b>Flagged advertiser</b><div>'+profile+'</div><small>Same profile as <a href="'+esc(ref.url)+'" target="_blank" rel="noreferrer">'+esc(ref.title)+'</a></small><div class="row">'+button('trust','Keep this listing')+button('fake','Confirm fake')+button('unwatch','Stop watching advertiser')+'</div></div>'
+ return ''
+}
+async function rememberProfile(url,ad,shared){
+ if(shared!==cloud.active||!ad)return
+ const save=(map,put)=>{
+  const x=map.get(url)
+  if(!x||advertiser(x))return
+  const checked=profileFromLink(ad.url,x.url,ad.name)
+  if(checked)put({...x,advertiser:checked})
+ }
+ await (shared?cloud.update(save,true):localUpdate(save))
+}
+async function lookupAdvertiser(url,manual=false){
+ const shared=cloud.active
+ let ad
+ try{ad=(await portalPage(url)).advertiser}catch{}
+ if(shared!==cloud.active)return
+ if(ad)await rememberProfile(url,ad,shared)
+ else if(manual)alert('No unique profile found. Open the listing with Flat Radar for Chrome, or add its advertiser profile link in Details.')
+}
+const lookupAttempts=new Set()
+let findingProfiles=false
+async function findFakeProfiles(){
+ if(findingProfiles||!cloud.active||typeof window.fetch!=='function')return
+ findingProfiles=true
+ try{
+  const optedIn=extension&&$('#autoCollect').checked
+  const queue=all.filter(x=>!advertiser(x)&&(x.fake||optedIn&&x.mailImport&&x.fit!=='no'))
+  for(const x of queue.sort((a,b)=>Number(!!b.fake)-Number(!!a.fake))){
+   if(!cloud.active)break
+   if(!x.fake&&(!$('#autoCollect').checked||!all.some(y=>y.fake&&y.watch!==false&&advertiser(y)&&source(y)===source(x))))continue
+   if(lookupAttempts.has(x.url))continue
+   lookupAttempts.add(x.url)
+   await lookupAdvertiser(x.url)
+  }
+ }finally{findingProfiles=false}
+}
+function advertiserDetails(x){
+ const ad=advertiser(x)
+ return '<h3>Advertiser</h3><div class="row">'+(ad?'<a href="'+esc(ad.url)+'" target="_blank" rel="noreferrer">'+esc(ad.name||ad.key)+' ↗</a>':'<small>Unknown</small><button data-lookup>Check advertiser</button>')+'<button data-profile>'+(ad?'Edit profile link':'Add profile link')+'</button></div>'
+}
+$('#advertiserInfo').onclick=e=>{
+ const x=record()
+ if(e.target.closest('[data-lookup]'))return lookupAdvertiser(x.url,true).catch(fail)
+ if(!e.target.closest('[data-profile]'))return
+ const raw=prompt('Paste the advertiser’s /pro/ profile link from the same portal. Leave blank to clear it.',advertiser(x)?.url||'')
+ if(raw===null)return
+ const ad=profileFromLink(raw.trim(),x.url)
+ if(raw.trim()&&!ad)return alert('Use a profile link from this listing’s portal.')
+ change(x.url,r=>{r.advertiser=ad;r.trustedProfile=''})
+}
+
 function activityCard(x,button){
  const n=logged(x),last=attempts(x).at(-1)
  const closed=x.fit==='no'||x.declined
@@ -179,12 +253,16 @@ function activityCard(x,button){
  const progress=({sent:'Waiting for reply',reply:'In conversation',waiting:'Waiting for their call',spoke:'In conversation'})[latest?.kind]||(!latest&&x.flag[4]&&!n?'Messaged':'')
  if(!closed&&!x.viewing&&progress&&(x.flag[4]||!['sent','reply'].includes(latest?.kind)))info.push('<strong class="'+(progress.startsWith('Waiting')?'waiting':'talk')+'">'+progress+(latest?.kind==='waiting'&&latest.when?' · Follow up '+esc(displaySlot(latest.when)):'')+'</strong>')
  if(x.declined)info.push('<strong class="bad">They declined'+(reason?' · '+esc(reason):'')+'</strong>')
- else if(x.fit==='no'&&x.reviewed)info.push('<strong class="bad">Rejected by us</strong>')
+ else if(!x.fake&&x.fit==='no'&&x.reviewed)info.push('<strong class="bad">Rejected by us</strong>')
  else if(x.viewing)info.push('<button data-action="visit" class="slot">'+icon(calendarPath)+' Viewing · '+esc(displaySlot(x.viewing))+'</button>')
  if(x.viewing&&!closed)info.push('<button class="slot" data-action="ics" title="Download a 30-minute .ics event for Apple Calendar">Add to iCloud Calendar ↗</button>')
  if(x.todo&&x.callback)info.push('<strong>Call back · '+esc(displaySlot(x.callback))+'</strong>')
  if(n)info.push('<button data-detail class="callInfo">'+n+(n===1?' call':' calls')+(last?' · '+outcomes[last.kind]+' · '+stamp(last.at):' · Earlier call')+'</button>')
+ const decisions=decisionPanel(x)
+ const maybe=x.maybe?'<button class="maybeButton" data-action="active">Move to active</button>':!x.viewing&&!x.fake&&!x.declined&&x.rooms!==1?'<button class="maybeButton" data-action="maybe">Maybe</button>':''
  return `<div class="next">
+ ${decisions}
+ <div class="decisionRow">${maybe}${!x.fake&&!watchedBy(x)?'<button data-action="fake">Mark fake</button>':''}</div>
  ${info.length?'<div class="outcome">'+info.join('')+'</div>':''}
  <div class="decide">${closed?'<button data-action="reopen">Reopen</button>':
  '<button class="primary" data-action="update">Update</button><button data-action="queue" aria-pressed="'+!!x.todo+'" class="'+(x.todo?'queued':'')+'">'+icon(x.todo?paths[6]:paths[5])+'Need to call</button><button class="decline" data-action="reject">Reject</button>'}</div>
@@ -242,6 +320,7 @@ $('#eventForm').onsubmit=async e=>{
 }
 $('#activity').onclick=e=>{if(e.target.closest('[data-log]'))openEvent(record(),'call')}
 $('#fitDetail').onchange=e=>change(selected,x=>{
+ if(e.target.value==='maybe')return markMaybe(x,true)
  if(x.declined&&e.target.value!=='no')logEvent(x,{kind:'reopen',at:Date.now(),id:crypto.randomUUID()})
  setFit(x,e.target.value)
 })
@@ -254,16 +333,19 @@ function isUntouched(x){
 }
 function sectionOf(x){
  if(x.rooms===1||x.flag[3])return 3
- if(x.declined||x.fit==='no')return 16
+ if(x.fake||x.declined||x.fit==='no')return 16
  if(x.viewing)return 13
+ if(watchedBy(x))return 15
+ if(x.maybe)return 0
  if(needsReview(x)||!townOf(x))return 15
  return 0
 }
 const groups=[0,15,13,16,3]
 const groupTitles={0:'Active',15:'To review',13:'Viewings',16:'Closed',3:'Archive'}
-const views={0:[[17,'New'],[2,'In touch'],[12,'Need to call']],15:[[10,'Budget'],[9,'Rental terms'],[18,'Check city']],13:[],16:[[14,'They declined'],[7,'Not suitable']],3:[[11,'Previous 1-bed']]}
+const views={0:[[17,'New'],[2,'In touch'],[12,'Need to call'],[19,'Maybe']],15:[[10,'Budget'],[9,'Rental terms'],[18,'Check city'],[20,'Flagged advertisers']],13:[],16:[[14,'They declined'],[7,'Not suitable'],[21,'Fake']],3:[[11,'Previous 1-bed']]}
 let sub=0
 function inGroup(x,i){
+ if(i===15&&watchedBy(x)&&x.fit!=='no'&&!x.flag[3]&&x.rooms!==1)return true
  if(i===15&&x.limited&&!x.reviewed&&!x.flag[3]&&x.rooms!==1)return true
  return sectionOf(x)===i
 }
@@ -271,14 +353,17 @@ function matches(x,i){
  const f=x.flag
  if(groups.includes(i))return inGroup(x,i)
  if(i===11)return x.rooms===1
+ if(i===19)return !!x.maybe
+ if(i===20)return !!watchedBy(x)
+ if(i===21)return !!x.fake
  if(i===17)return isUntouched(x)
  if(i===18)return !townOf(x)
  if(i===12)return !!x.todo&&x.fit!=='no'
  if(i===14)return !!x.declined
- if(i===7&&x.declined)return false
+ if(i===7&&(x.declined||x.fake))return false
  if(i===2)return f[2]||f[4]||f[5]||logged(x)>0
  if(i===10)return needsReview(x)
- if(i===8&&needsReview(x))return false
+ if(i===8&&(x.maybe||needsReview(x)))return false
  if(i===9)return x.limited&&!x.reviewed
  if(i>=6)return x.fit===['yes','no',''][i-6]
  return !!f[i]
@@ -340,6 +425,7 @@ function render(){
  <div><h2>${esc(x.title)}</h2><p>${esc(townOf(x))||'Check city'}${x.zone?' · '+esc(x.zone):''}</p></div>
  <div class="facts">${recent?'<span class="badge i new">NEW</span>':''}<span>${icon('M2 19V6M2 16h20v3M2 12h20v4M5 12V8h6v4')}${x.rooms?x.rooms+(x.rooms===1?' bed':' beds'):'Beds unknown'}</span>
  ${x.area?'<span>'+icon('M3 3h18v18H3zM3 12h8V3M15 15h6')+x.area+' m²</span>':''}
+ ${x.maybe?'<span class="badge soft">Maybe</span>':''}
  ${x.fit==='yes'?'<span class="badge i">Suitable</span>':''}
  ${x.tag?'<span class="tag '+(x.limited?'warn':'')+'">'+esc(x.tag)+'</span>':''}</div>
  ${x.phones.length||x.comments.length?'<div class="quick">'+(x.phones.length?phoneLink(x.phones[0]):'')+(x.comments.length?'<span>'+esc(x.comments.at(-1).text.slice(0,90))+'</span>':'')+'</div>':''}
@@ -355,7 +441,7 @@ function render(){
  $('#mobileCount').textContent=$('#count').textContent
  const filters=['q','city','statusFilter','parking','furniture','source'].filter(k=>$('#'+k).value).length+Number(!!$('#limit').checked)+Number(+$('#rooms').value>2)+Number(+$('#price').value<1100)+Number($('#sort').selectedIndex>0)
  $('#filtersToggle').textContent='Filters & sort'+(filters?' · '+filters:'')
- $('#grid').innerHTML=(tab===0&&!sub?block('New',rows.filter(isUntouched))+block('In progress',rows.filter(x=>!isUntouched(x))):rows.map(card).join(''))||'<div class="empty">'+(sub===17&&!base.some(isUntouched)?'No new rentals match these filters.':'No matching rentals. Try another filter or list.')+'</div>'
+ $('#grid').innerHTML=(tab===0&&!sub?block('New',rows.filter(isUntouched))+block('In progress',rows.filter(x=>!isUntouched(x)&&!x.maybe))+block('Maybe',rows.filter(x=>x.maybe)):rows.map(card).join(''))||'<div class="empty">'+(sub===17&&!base.some(isUntouched)?'No new rentals match these filters.':'No matching rentals. Try another filter or list.')+'</div>'
  activateSaved('#grid',lazyCovers)
 }
 for(const [control,panel] of [['#mapsToggle','#areaBar'],['#filtersToggle','#filters']]){
@@ -395,12 +481,28 @@ $('#grid').onclick=e=>{
  if(!b)return
  const url=b.closest('article').dataset.url,i=b.dataset.flag
  const action=b.dataset.action
+ if(action==='maybe'||action==='active')return change(url,x=>{
+  markMaybe(x,action==='maybe')
+  if(action==='maybe'&&advertiser(x))x.trustedProfile=advertiser(x).key
+ })
+ if(action==='fake'){
+  if(!confirm('Flag this listing as Fake in your shared workspace? Matching advertiser profiles will go to review.'))return
+  return change(url,markFake).then(()=>{if(!cloud.active&&extension)return lookupAdvertiser(url)})
+ }
+ if(action==='trust')return change(url,x=>{x.trustedProfile=advertiser(x)?.key})
+ if(action==='lookup')return lookupAdvertiser(url,true).catch(fail)
+ if(action==='watch'||action==='unwatch')return update((map,put)=>{
+  const row=map.get(url),key=advertiser(row)?.key
+  if(!key)return
+  const watch=action==='watch'&&row.watch===false
+  for(const other of map.values())if(other.fake&&advertiser(other)?.key===key){other.watch=watch;put(other)}
+ })
  if(action==='ics')return downloadVisit(all.find(x=>x.url===url))
  if(action==='queue')return change(url,x=>{
   x.todo=!x.todo
   if(!x.todo)x.callback=''
  })
- if(action==='reopen')return change(url,x=>logEvent(x,{kind:'reopen',at:Date.now(),id:crypto.randomUUID()}))
+ if(action==='reopen')return change(url,x=>{if(x.fake)x.trustedProfile=advertiser(x)?.key;logEvent(x,{kind:'reopen',at:Date.now(),id:crypto.randomUUID()})})
  if(action)return openEvent(all.find(x=>x.url===url),action)
  if(i)return change(url,x=>{
   x.flag[i]=!x.flag[i]
@@ -418,7 +520,10 @@ const phoneLink=p=>'<a href="tel:'+p+'">'+p+'</a>'
 function detail(){
  const x=record()
  $('#name').textContent=x.title
- $('#fitDetail').value=x.fit
+ $('#advertiserInfo').innerHTML=advertiserDetails(x)
+ $('#fitDetail').value=x.maybe?'maybe':x.fit
+ const option=$('#fitDetail option[value=maybe]')
+ if(option)option.disabled=!!(x.viewing||x.fake||x.declined||x.rooms===1)
  $('#activity').innerHTML=historyBlock(x)
  $('#summary').innerHTML='<p>'+[esc(townOf(x)),x.price?'€'+x.price+' / month':'',x.rooms?x.rooms+(x.rooms===1?' bedroom':' bedrooms'):''].filter(Boolean).join(' · ')+'</p>'
  if(Array.isArray(x.prices)&&x.prices.length)$('#summary').innerHTML+='<p>Rent history · '+x.prices.map(p=>esc(p.date)+' €'+esc(p.price)).join(' → ')+' → €'+x.price+'</p>'
@@ -498,7 +603,8 @@ function addMissingPictures(map,put,x){
  const old=matching(map,x.url)
  if(!old)return false
  const images=[...new Set([...(old.images||[]),...(x.images||[])].filter(photoURL))].slice(0,8)
- if(images.length>(old.images||[]).length)put({...old,images})
+ const profile=advertiser(old)||advertiser(x)
+ if(images.length>(old.images||[]).length||profile&&!advertiser(old))put({...old,images,...(profile?{advertiser:profile}:{})})
  return true
 }
 function upsert(map,put,x){
@@ -532,24 +638,32 @@ function validateBackup(data){
   for(const time of [x.viewing,x.callback,...timeline(x).map(a=>a.when)])if(time&&!/^\d{4}-\d{2}-\d{2}T\d\d:\d\d$/.test(time))throw Error('Invalid appointment time')
   if(typeof x.title!=='string'||(x.images&&!Array.isArray(x.images))||(x.reasons&&!Array.isArray(x.reasons))||!['yes','no',''].includes(x.fit)||!x.flag||!x.phones.every(validPhone)||!x.ignored.every(validPhone)||!x.photos.every(validImage)||!x.comments.every(n=>typeof n.text==='string'&&Number.isFinite(n.time)))throw Error('Invalid details')
  }
- return data.rows.map(x=>enrich({...x,reviewed:x.reviewed??!!x.fit}))
+ return data.rows.map(x=>{migrateDecision(x);return enrich({...x,reviewed:x.reviewed??!!x.fit})})
 }
 function mergeShared(current,incoming){
  if(!current)return incoming
  const x=structuredClone(current)
  x.touched=!!(x.touched||incoming.touched)
  if(incoming.manualTown&&!x.manualTown){x.manualTown=true;x.town=incoming.town;x.c=incoming.c}
+ if(!advertiser(x)&&advertiser(incoming))x.advertiser=advertiser(incoming)
  const events=new Map([...timeline(x),...timeline(incoming)].map(a=>[a.id,a]))
  if(!timeline(x).length&&!x.todo&&!x.reviewed){
   for(const k of ['todo','viewing','callback','declined','legacyCall'])if(incoming[k]!==undefined)x[k]=incoming[k]
  }
  x.activity=[...events.values()].sort((a,b)=>a.at-b.at)
- const notes=new Map([...x.comments,...incoming.comments].map(n=>[JSON.stringify([n.time,n.text]),n]))
+ const notes=new Map([...x.comments,...incoming.comments].map(n=>[JSON.stringify([n.time,x.maybe?withoutMaybe(n.text):n.text]),n]))
  x.comments=[...notes.values()].sort((a,b)=>a.time-b.time)
  for(const k of ['photos','phones','images'])x[k]=[...new Set([...x[k],...(incoming[k]||[])])]
  x.phones=x.phones.filter(p=>!x.ignored.includes(p))
  for(const k of [1,2,3,4,5])if(x.flag[k]===undefined&&incoming.flag[k])x.flag[k]=true
- if(!x.reviewed&&incoming.reviewed){setFit(x,incoming.fit)}
+ if(!x.reviewed&&incoming.reviewed){
+  setFit(x,incoming.fit)
+  for(const k of ['maybe','fake','trustedProfile','watch'])if(incoming[k]!==undefined)x[k]=incoming[k]
+ }
+ if(x.maybe){
+  x.comments=x.comments.map(n=>({...n,text:withoutMaybe(n.text)})).filter(n=>n.text)
+  for(const e of x.activity)if(e.kind==='reject'&&e.note)e.note=withoutMaybe(e.note)
+ }
  for(const [k,manual] of [['parking','manualParking'],['furniture','manualFurniture']]){
   if(!x[manual]&&incoming[manual]){x[k]=incoming[k];x[manual]=true}
  }
@@ -579,13 +693,15 @@ async function start(){
    else if(!map.has(x.url))put(fresh(extra[x.url]||x,{flag:flags[x.url]}))
    else if(extra[x.url]===x&&x.seen===map.get(x.url).seen&&x.portalPhones?.length)put(fresh(x,map.get(x.url)))
    else if(extra[x.url]===x&&x.seen>map.get(x.url).seen)put(fresh(x,map.get(x.url)))
-   else if(x.images?.length)addMissingPictures(map,put,x)
+   else if(x.images?.length||x.advertiser)addMissingPictures(map,put,x)
   }
+  for(const row of map.values())if(migrateDecision(row))put(row)
  })
+ if(extension)$('#autoCollect').addEventListener('change',()=>findFakeProfiles().catch(fail))
  if(extension)chrome.runtime.onMessage.addListener((msg,sender)=>{
   if(sender.id!==chrome.runtime.id||msg?.type!=='rental-gallery'||!msg.url||msg.url!==detailURL(sender.url)||!validURL(msg.url)||!Array.isArray(msg.images))return
-  const x={url:msg.url,images:msg.images.slice(0,8).filter(photoURL)}
-  if(!x.images.length||!matching(new Map(all.map(r=>[r.url,r])),x.url))return
+  const x={url:msg.url,images:msg.images.slice(0,8).filter(photoURL),advertiser:msg.advertiser}
+  if((!x.images.length&&!advertiser(x))||!matching(new Map(all.map(r=>[r.url,r])),x.url))return
   const save=(map,put)=>addMissingPictures(map,put,x)
   if(cloud.active){if($('#autoCollect').checked)cloud.update(save,true).catch(fail)}
   else localUpdate(save).catch(fail)
@@ -618,12 +734,12 @@ function canonical(value){
 async function portalPage(url){
  if(!validURL(url))throw Error('Unsupported address')
  const res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6000)})
- if(!res.ok)throw Error('Portal unavailable')
+ if(!res.ok||rentalKey(detailURL(res.url))!==rentalKey(url))throw Error('Portal unavailable')
  const template=document.createElement('template')
  template.innerHTML=await res.text()
  const root=template.content
  const terms=root.querySelector('meta[name="description"]')?.content||''
- return {images:pictures(root),terms,title:root.querySelector('h1')?.textContent.trim().slice(0,160)}
+ return {advertiser:advertiserFrom(root,url),images:pictures(root),terms,title:root.querySelector('h1')?.textContent.trim().slice(0,160)}
 }
 function openLink(x){
  $('#linkForm').reset()
@@ -666,7 +782,7 @@ $('#linkForm').onsubmit=async e=>{
   const manual=$('#town').value.trim()
   const town=localTowns.find(t=>manual&&townKey(t)===townKey(manual))||manual||detectTown(url,title)
   const c=cities.indexOf(town)
-  const row={...prior,touched:true,url,title,c,town,manualTown:!!manual,editTown:true,terms,images:page.images||[],price:+$('#cost').value,rooms:+$('#beds').value,area:+$('#size').value,seen:new Date().toLocaleDateString('sv-SE'),...classify(terms+' '+title)}
+  const row={...prior,touched:true,url,title,advertiser:page.advertiser,c,town,manualTown:!!manual,editTown:true,terms,images:page.images||[],price:+$('#cost').value,rooms:+$('#beds').value,area:+$('#size').value,seen:new Date().toLocaleDateString('sv-SE'),...classify(terms+' '+title)}
   if(prior?.limited&&!row.reasons.length)row.reasons=prior.reasons
   if(!row.parking)delete row.parking
   if(!row.furniture)delete row.furniture

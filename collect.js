@@ -7,10 +7,11 @@ function collect(){
    const url=detailURL(location.href)
    if(url){
     const images=listingGallery(document,url)
-    const key=JSON.stringify([url,images])
-    if(images.length&&key!==sentGallery){
+    const advertiser=advertiserFrom(document,url)
+    const key=JSON.stringify([url,images,advertiser])
+    if((images.length||advertiser)&&key!==sentGallery){
      sentGallery=key
-     try{await chrome.runtime.sendMessage({type:'rental-gallery',url,images})}catch{sentGallery=''}
+     try{await chrome.runtime.sendMessage({type:'rental-gallery',url,images,advertiser})}catch{sentGallery=''}
     }
     return
    }
