@@ -122,6 +122,7 @@ function logEvent(x,event){
  if(timeline(x).some(e=>e.id===event.id))return
  x.legacyCall??=!!x.flag[5]&&!attempts(x).length
  x.activity=[...timeline(x),event]
+ if(event.call||['sent','reply','waiting'].includes(event.kind))x.maybe=false
  if(event.call)x.flag[5]=true
  if(['sent','reply'].includes(event.kind))x.flag[4]=true
  if(event.kind==='waiting'&&!event.call)x.flag[4]=true
@@ -248,34 +249,61 @@ $('#advertiserInfo').onclick=e=>{
  change(x.url,r=>{r.advertiser=ad;r.trustedProfile=''})
 }
 
-function activityCard(x,button){
- const n=logged(x),last=attempts(x).at(-1)
- const closed=x.fit==='no'||x.declined
- const info=[]
- const latest=timeline(x).at(-1)
- const rejection=timeline(x).filter(a=>a.kind==='reject'||a.kind==='reopen').at(-1)
- const reason=timeline(x).filter(a=>a.kind==='declined').at(-1)?.reason
- const progress=({sent:'Waiting for reply',reply:'In conversation',waiting:'Waiting for their call',spoke:'In conversation'})[latest?.kind]||(!latest&&x.flag[4]&&!n?'Messaged':'')
- if(!closed&&!x.viewing&&progress&&(x.flag[4]||!['sent','reply'].includes(latest?.kind)))info.push('<strong class="'+(progress.startsWith('Waiting')?'waiting':'talk')+'">'+progress+(latest?.kind==='waiting'&&latest.when?' · Follow up '+esc(displaySlot(latest.when)):'')+'</strong>')
- if(x.declined)info.push('<strong class="bad">They declined'+(reason?' · '+esc(reason):'')+'</strong>')
- else if(x.fit==='no'&&x.reviewed){
-  const why=rejection?.kind==='reject'?rejection.reason:''
-  if(!x.fake||why)info.push('<strong class="bad">Rejected by us'+(why?' · '+esc(why):'')+'</strong>')
+function canDefer(x){
+ return isUntouched(x)&&!x.fit&&!x.maybe&&!x.fake&&x.rooms!==1&&!watchedBy(x)
+}
+function contactState(x){
+ const events=timeline(x),last=events.at(-1),calls=attempts(x),call=calls.at(-1)
+ const message=events.filter(e=>['sent','reply'].includes(e.kind)).at(-1)
+ const msg=message?outcomes[message.kind]+' · '+stamp(message.at):x.flag[4]?'Messaged':''
+ const count=logged(x)
+ const callText=count?count+(count===1?' call':' calls')+(call?' · '+outcomes[call.kind]+' · '+stamp(call.at):' · Earlier call'):''
+ const state=(title,lines=[],style='mint',symbol=paths[6])=>({title,lines:lines.filter(Boolean),style,symbol})
+ if(x.fit==='no'||x.declined||x.fake){
+  const decision=events.filter(e=>['reject','declined','reopen'].includes(e.kind)).at(-1)
+  const reason=decision?.kind===(x.declined?'declined':'reject')?decision.reason:''
+  return state(x.declined?'They declined':x.fake?'Fake':x.reviewed?'Rejected by us':'Not suitable',[reason],'red',paths[7])
  }
- else if(x.viewing)info.push('<button data-action="visit" class="slot">'+icon(calendarPath)+' Viewing · '+esc(displaySlot(x.viewing))+'</button>')
- if(x.viewing&&!closed)info.push('<button class="slot" data-action="ics" title="Download a 30-minute .ics event for Apple Calendar">Add to iCloud Calendar ↗</button>')
- if(x.todo&&x.callback)info.push('<strong>Call back · '+esc(displaySlot(x.callback))+'</strong>')
- if(n)info.push('<button data-detail class="callInfo">'+n+(n===1?' call':' calls')+(last?' · '+outcomes[last.kind]+' · '+stamp(last.at):' · Earlier call')+'</button>')
- const decisions=decisionPanel(x)
- const maybe=x.maybe?'<button class="maybeButton" data-action="active">Move to active</button>':!x.viewing&&!x.fake&&!x.declined&&x.rooms!==1?'<button class="maybeButton" data-action="maybe">Maybe</button>':''
- return `<div class="next">
- ${decisions}
- <div class="decisionRow">${maybe}${!x.fake&&!watchedBy(x)?'<button data-action="fake">Mark fake</button>':''}</div>
- ${info.length?'<div class="outcome">'+info.join('')+'</div>':''}
- <div class="decide">${closed?'<button data-action="reopen">Reopen</button>':
- '<button class="primary" data-action="update">Update</button><button data-action="queue" aria-pressed="'+!!x.todo+'" class="'+(x.todo?'queued':'')+'">'+icon(x.todo?paths[6]:paths[5])+'Need to call</button><button class="decline" data-action="reject">Reject</button>'}</div>
- </div>
- <footer>${closed?'':'<button data-action="call">Log call</button>'}${button(4,'Messaged',icon(x.flag[4]?paths[6]:paths[2])+'Messaged')}${!closed?'<button class="calendarBtn" data-action="visit" aria-label="'+(x.viewing?'Manage viewing':'Schedule viewing')+'" title="'+(x.viewing?'Manage viewing':'Schedule viewing')+'">'+icon(calendarPath)+'</button>':''}<button data-detail>Details · ${x.comments.length}</button><a class="openLink" href="${esc(x.url)}" target="_blank" rel="noreferrer">Open ↗</a></footer>`
+ if(x.viewing)return state('Viewing booked',[displaySlot(x.viewing)+' · Spain'],'mint',calendarPath)
+ if(x.todo){
+  let misses=0
+  for(let i=calls.length-1;i>=0&&calls[i].kind==='missed';i--)misses++
+  const detail=misses?misses+(misses===1?' unanswered call':' unanswered calls')+' · Last '+stamp(call.at):callText
+  return state(misses?'Call again':call?.kind==='retry'?'Call back':'Need to call',[x.callback?'Call back · '+displaySlot(x.callback):'',detail,msg,!detail&&!msg?'No calls yet':''],'gold',paths[5])
+ }
+ if(x.maybe)return state('Maybe',['Saved for later'],'gold',paths[1])
+ if(last?.kind==='waiting')return state('Waiting for their call',[last.when?'Follow up · '+displaySlot(last.when):stamp(last.at)],'gold',paths[5])
+ if(last?.kind==='sent'||(!last&&msg))return state('Waiting for reply',[msg],'blue',paths[2])
+ if(last?.kind==='reply'||last?.kind==='spoke')return state('In conversation',[last.kind==='reply'?msg:callText],'blue',paths[2])
+ if(last)return state(outcomes[last.kind],[stamp(last.at)])
+ if(count||x.flag[2])return state('In touch',[callText],'blue',paths[2])
+ if(canDefer(x))return state('New listing',['No contact yet'])
+ return state(x.fit==='yes'?'Suitable':'In progress',['No contact yet'])
+}
+function activityCard(x){
+ const closed=x.fit==='no'||x.declined||x.fake
+ const state=contactState(x)
+ const action=(key,label,primary=false)=>'<button data-action="'+key+'"'+(primary?' class="primary"':'')+'>'+label+'</button>'
+ const message=action('update','Log message',!x.todo)
+ const call=action('call','Log call',x.todo)
+ const queue=action('queue',x.todo?'Remove from call list':'Need to call')
+ let buttons,more=''
+ if(closed)buttons=action('reopen','Reopen',true)
+ else if(x.viewing){
+  buttons=action('visit','Manage viewing',true)+action('ics','Add to calendar')
+  more=action('update','Log message')+call
+ }else if(x.maybe)buttons=action('active','Move to active',true)
+ else{
+  buttons=x.todo?call+message:canDefer(x)?message+queue+action('maybe','Maybe')+call:message+call+queue
+  more=(x.todo?queue:'')+action('visit','Book viewing')
+ }
+ const archive=x.flag[3]?'Restore':'Archive'
+ return '<div class="next">'+decisionPanel(x)+
+ '<div class="contactState '+state.style+'">'+icon(state.symbol)+'<div><b>'+esc(state.title)+'</b>'+state.lines.map(t=>'<small>'+esc(t)+'</small>').join('')+'</div></div>'+
+ '<div class="contactActions">'+buttons+'</div></div>'+
+ '<footer><button data-detail>Details · '+x.comments.length+'</button>'+
+ '<details class="moreActions"><summary>More</summary><div>'+more+'<button data-flag="3">'+archive+'</button></div></details>'+
+ (closed?'':action('reject','Reject'))+'</footer>'
 }
 function historyBlock(x){
  const legacy=x.legacyCall??(x.flag[5]&&!attempts(x).length)
@@ -317,7 +345,7 @@ function openEvent(x,mode,initial=''){
  eventUrl=x.url;eventMode=mode
  const kinds=mode==='update'?['sent','reply','waiting','declined',x.viewing?'reschedule':'visit']:mode==='call'?['missed','retry','spoke','waiting','declined',x.viewing?'reschedule':'visit']:mode==='reject'?['reject']:x.viewing?['reschedule','done','cancel']:['visit']
  $('#reason').value=''
- $('#eventTitle').textContent=mode==='update'?'Update without a call':mode==='call'?'Log a call':mode==='reject'?'Reject this listing?':x.viewing?'Manage viewing':'Schedule viewing'
+ $('#eventTitle').textContent=mode==='update'?'Log message or outcome':mode==='call'?'Log a call':mode==='reject'?'Reject this listing?':x.viewing?'Manage viewing':'Schedule viewing'
  $('#eventProperty').textContent=x.title
  $('#eventPhones').innerHTML=mode==='call'?x.phones.map(phoneLink).join(' · '):''
  $('#eventKind').innerHTML=kinds.map(k=>'<option value="'+k+'">'+outcomes[k]+'</option>').join('')
@@ -453,22 +481,22 @@ function render(){
  function card(x){
  const cover=x.photos[0]||photoLinks(x)[0]
  const s=source(x)
- const recent=tab===0&&isUntouched(x)
- const button=(i,title,label)=>'<button aria-label="'+title+'" title="'+title+'" aria-pressed="'+!!x.flag[i]+'" class="'+(x.flag[i]?'active':'')+'" data-flag="'+i+'">'+(label||icon(paths[i]))+'</button>'
+ const badge='<span class="badge '+s[0].toLowerCase()+'">'+s+'</span>'
+ const budget=x.price>1000?(needsReview(x)?'<button data-validate class="budget">'+outside(x)+' · Review</button>':'<span class="budget">€'+(x.price-1000)+' over budget</span>'):''
  return `<article data-url="${esc(x.url)}">
- ${cover?'<img loading="lazy" referrerpolicy="no-referrer" class="cover" alt="View rental photos" '+photoAttr(cover)+'>':''}<div class="cardhead"><strong class="price">${x.price?'€'+x.price:'Rent unknown'} <small>/ month</small></strong><div><span class="badge ${s[0].toLowerCase()}">${s}</span>${button(1,x.flag[1]?'Unsave':'Save')}${button(3,x.flag[3]?'Restore':'Archive')}</div></div>
+ ${cover?'<div class="propertyPhoto"><img loading="lazy" referrerpolicy="no-referrer" class="cover" alt="View rental photos" '+photoAttr(cover)+'>'+badge+'</div>':''}
+ <div class="cardhead"><div><strong class="price">${x.price?'€'+x.price:'Rent unknown'} <small>/ month</small></strong>${budget}</div><div>
+ <button aria-label="${x.flag[1]?'Unsave':'Save'}" aria-pressed="${!!x.flag[1]}" class="${x.flag[1]?'active':''}" data-flag="1">${icon(paths[1])}</button>
+ <a class="openLink" href="${esc(x.url)}" target="_blank" rel="noreferrer">Open ↗</a></div></div>
  <div><h2>${esc(x.title)}</h2><p>${esc(townOf(x))||'Check city'}${x.zone?' · '+esc(x.zone):''}</p></div>
- <div class="facts">${recent?'<span class="badge i new">NEW</span>':''}<span>${icon('M2 19V6M2 16h20v3M2 12h20v4M5 12V8h6v4')}${x.rooms?x.rooms+(x.rooms===1?' bed':' beds'):'Beds unknown'}</span>
+ <div class="facts">${cover?'':badge}<span>${icon('M2 19V6M2 16h20v3M2 12h20v4M5 12V8h6v4')}${x.rooms?x.rooms+(x.rooms===1?' bed':' beds'):'Beds unknown'}</span>
  ${x.area?'<span>'+icon('M3 3h18v18H3zM3 12h8V3M15 15h6')+x.area+' m²</span>':''}
- ${x.maybe?'<span class="badge soft">Maybe</span>':''}
- ${x.fit==='yes'?'<span class="badge i">Suitable</span>':''}
  ${x.tag?'<span class="tag '+(x.limited?'warn':'')+'">'+esc(x.tag)+'</span>':''}</div>
  ${x.phones.length||x.comments.length?'<div class="quick">'+(x.phones.length?phoneLink(x.phones[0]):'')+(x.comments.length?'<span>'+esc(x.comments.at(-1).text.slice(0,90))+'</span>':'')+'</div>':''}
  ${x.prices?.length?'<small>Previous rent · €'+esc(x.prices.at(-1).price)+'</small>':''}
  <div class="amenities">${Object.keys(fields).map(k=>'<label>'+fieldLabel(k)+'<select data-field="'+k+'">'+options(k,x[k])+'</select></label>').join('')}</div>
- ${outside(x)?'<div class="row spread review"><span>'+outside(x)+'</span>'+(needsReview(x)?'<button data-validate>Review</button>':'')+'</div>':''}
  ${x.limited&&!x.reviewed?'<div class="row spread review"><span>Auto · '+esc(x.reasons.join(' · '))+'</span><button data-validate>Validate</button></div>':''}
- ${activityCard(x,button)}</article>`
+ ${activityCard(x)}</article>`
  }
  function block(name,items){
   return items.length?'<h2 class="divider">'+name+' <span>'+items.length+'</span></h2>'+items.map(card).join(''):''
@@ -511,12 +539,19 @@ document.addEventListener('error',e=>{
  }
  img.hidden=true
 },true)
+document.addEventListener('click',e=>{
+ for(const menu of document.querySelectorAll('.moreActions[open]'))if(!menu.contains(e.target)||e.target.closest('button'))menu.open=false
+})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')for(const menu of document.querySelectorAll('.moreActions[open]'))menu.open=false
+})
 $('#grid').onclick=e=>{
  const b=e.target.closest('button,.cover')
  if(!b)return
  const url=b.closest('article').dataset.url,i=b.dataset.flag
  const action=b.dataset.action
  if(action==='maybe'||action==='active')return change(url,x=>{
+  if(action==='maybe'&&!canDefer(x))return
   markMaybe(x,action==='maybe')
   if(action==='maybe'&&advertiser(x))x.trustedProfile=advertiser(x).key
  })
@@ -532,6 +567,7 @@ $('#grid').onclick=e=>{
  if(action==='ics')return downloadVisit(all.find(x=>x.url===url))
  if(action==='queue')return change(url,x=>{
   x.todo=!x.todo
+  if(x.todo)x.maybe=false
   if(!x.todo)x.callback=''
  })
  if(action==='reopen')return change(url,x=>{if(x.fake)x.trustedProfile=advertiser(x)?.key;logEvent(x,{kind:'reopen',at:Date.now(),id:crypto.randomUUID()})})
@@ -555,7 +591,7 @@ function detail(){
  $('#advertiserInfo').innerHTML=advertiserDetails(x)
  $('#fitDetail').value=x.maybe?'maybe':x.fit
  const option=$('#fitDetail option[value=maybe]')
- if(option)option.disabled=!!(x.viewing||x.fake||x.declined||x.rooms===1)
+ if(option)option.hidden=option.disabled=!x.maybe&&!canDefer(x)
  $('#activity').innerHTML=historyBlock(x)
  $('#summary').innerHTML='<p>'+[esc(townOf(x)),x.price?'€'+x.price+' / month':'',x.rooms?x.rooms+(x.rooms===1?' bedroom':' bedrooms'):''].filter(Boolean).join(' · ')+'</p>'
  if(Array.isArray(x.prices)&&x.prices.length)$('#summary').innerHTML+='<p>Rent history · '+x.prices.map(p=>esc(p.date)+' €'+esc(p.price)).join(' → ')+' → €'+x.price+'</p>'

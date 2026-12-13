@@ -169,6 +169,35 @@ article .amenities select{display:block;width:100%;max-width:none;min-height:42p
 #reasonChoices [aria-pressed=true]{color:#116b58;background:#e5f4ed;border-color:#519987}
 #reasonChoices [aria-pressed=true]:before{content:'✓ '}
 #reasonChoices [data-reason=Fake][aria-pressed=true]{background:#ffefeb;color:#923a32;border-color:#cb8179}
+.propertyPhoto{position:relative}
+.propertyPhoto:has(img[hidden]) .badge{position:static}
+.propertyPhoto .badge{position:absolute;left:10px;bottom:10px;background:white;pointer-events:none}
+.propertyPhoto .cover{height:auto;aspect-ratio:3.1;min-height:110px;max-height:190px}
+.cardhead>div:first-child{flex-wrap:wrap}
+.cardhead>div:last-child{margin-left:auto}
+.cardhead .openLink{padding:9px 3px;font-weight:650;font-size:14px}
+.cardhead .budget{background:#fff3dc;color:#805013;font-size:12px;padding:4px 7px;border-radius:7px;min-height:0}
+.cardhead button.budget{border:1px solid #ecd8ae;min-height:36px}
+.contactState{display:flex;align-items:center;gap:11px;padding:12px 14px;border-radius:12px;overflow-wrap:anywhere}
+.contactState svg{flex:none;width:22px;height:22px}
+.contactState small{display:block;color:inherit;font-size:13px}
+.contactState.mint{background:#e2f5ee;color:#12654f}
+.contactState.gold{background:#fff3dc;color:#805013}
+.contactState.blue{background:#e8f0fd;color:#295590}
+.contactState.red{background:#ffefeb;color:#923a32}
+.contactActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.contactActions:has(>:only-child){grid-template-columns:1fr}
+.contactActions:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+.contactActions button{padding:9px 3px;min-height:44px;font-size:clamp(12px,1.3vw,14px);line-height:1.22}
+article footer{padding-top:5px}
+article footer button,.moreActions summary{border:0;font-size:13px;color:#496563;padding:8px 6px;min-height:40px}
+article footer [data-action=reject]{color:#a03933}
+.moreActions{margin-left:auto;position:relative}
+.moreActions summary{cursor:pointer;list-style:none;font-weight:600;display:flex;align-items:center}
+.moreActions summary::after{content:' ▾';padding-left:5px}
+.moreActions>div{position:absolute;right:0;bottom:100%;z-index:3;display:grid;min-width:172px;padding:6px;border-radius:12px;background:white;border:1px solid var(--line);box-shadow:0 6px 24px #17333826}
+.moreActions button:hover,article footer button:hover{background:#eef6f3}
+@media(max-width:450px){.price{font-size:21px}.price small{font-size:12px}.cardhead,.cardhead>div{gap:4px}.cardhead .budget{font-size:11px}.cardhead button{padding:4px}.cardhead .openLink{font-size:12px}.contactActions{gap:5px}}
 </style>
 <aside>
 <div class="brand"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H3Z"/><circle cx="12" cy="14" r="4"/><path d="m12 14 5-5"/></svg>Flat Radar</div>
@@ -202,7 +231,7 @@ article .amenities select{display:block;width:100%;max-width:none;min-height:42p
 </div>
 <div class="row spread"><b id="count"></b><label><input id="limit" type="checkbox"> Hide seasonal and student rentals</label>
 <select id="sort" aria-label="Sort by"><option>Newest first</option><option>Lowest rent</option><option>Largest area</option></select></div>
-</div><p class="usage" style="margin-top:12px;font-size:13px">Use <b>Update</b> for messages and <b>Log call</b> for each call attempt.</p><div id="scopeHint" hidden><b>Budget review</b>2+ bedrooms · €1,001–€1,100 per month. Choose Suitable to move a rental to Active or Not suitable to decline it.</div><div id="notice" role="alert"></div><div id="grid"></div>
+</div><p class="usage" style="margin-top:12px;font-size:13px">Use <b>Log message</b> for messages and <b>Log call</b> for each call attempt.</p><div id="scopeHint" hidden><b>Budget review</b>2+ bedrooms · €1,001–€1,100 per month. Choose Suitable to move a rental to Active or Not suitable to decline it.</div><div id="notice" role="alert"></div><div id="grid"></div>
 <p style="margin-top:20px">Check availability and rental terms on the original listing. Sign in to share listings, comments, photos and decisions with the other member.</p>
 <div class="row backup"><button id="backup">Export backup</button><button id="restore">Import backup</button><input id="file" type="file" accept=".json" hidden></div></main>
 <dialog id="auth"><div class="row spread"><h2>Shared rentals</h2><button id="cancelAuth" aria-label="Close">✕</button></div>
@@ -251,5 +280,5 @@ article .amenities select{display:block;width:100%;max-width:none;min-height:42p
 <p>Open Fotocasa · Most recent, your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
 <div id="searches"></div><p>Import rentals from your search area, up to €1,100 with at least two bedrooms. Rents above €1,000 go to Budget review for review. Matching links keep your notes.</p>
 <textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
-<script src="listings.js?v=6.5.0"></script><script src="parser.js?v=6.5.0"></script><script src="cloud.js?v=6.5.0"></script><script src="app.js?v=6.5.0"></script>
+<script src="listings.js?v=6.6.0"></script><script src="parser.js?v=6.6.0"></script><script src="cloud.js?v=6.6.0"></script><script src="app.js?v=6.6.0"></script>
 </html>

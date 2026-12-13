@@ -17,9 +17,9 @@ MIR, student and temporary rentals are flagged as Not suitable. Open To review �
 
 ## Calls and viewings
 
-Need to call puts a rental in the shared call list. Messaged is independent. Use Log call for each attempt. No answer and Call back keep the rental in the call list, with an optional callback date. Spoke clears the task. They declined is separate from rejecting a rental yourself. Use Reopen to reconsider.
+Need to call puts a rental in the shared call list. Log message records messages independently of calls. More lets you book a viewing, remove a call task or archive a rental. Use Log call for each attempt. No answer and Call back keep the rental in the call list, with an optional callback date. Spoke clears the task. They declined is separate from rejecting a rental yourself. Use Reopen to reconsider.
 
-Viewing booked under Log call records both. Update records a viewing, messages, a promised callback or a refusal without a call. Add to iCloud Calendar downloads a 30-minute .ics event. Choose your iCloud calendar on import. Changes in Flat Radar do not sync back to imported events. The calendar button can schedule a viewing without a call, reschedule it, mark it complete or cancel it. Times use mainland Spain local time. No reminders are sent. Details shows the contact history and the suitability control. Previously marked calls count as one earlier call with no invented timestamp.
+Viewing booked under Log call records both. Log message records a viewing, messages, a promised callback or a refusal without a call. Add to iCloud Calendar downloads a 30-minute .ics event. Choose your iCloud calendar on import. Changes in Flat Radar do not sync back to imported events. More → Book viewing and Manage viewing can schedule a viewing without a call, reschedule it, mark it complete or cancel it. Times use mainland Spain local time. No reminders are sent. Details shows the contact history and the suitability control. Previously marked calls count as one earlier call with no invented timestamp.
  Details stores dated comments, phone numbers and photos. Copy portal photos tries to save images to the local database. Access depends on the portal. Paste an image or upload JPEG, PNG or WebP if direct access fails. Remote previews contact the original image host.
 
 ## Personal data and sync
@@ -44,7 +44,7 @@ When a saved rental is open on Idealista or Fotocasa, the extension can send ava
 
 ## Maybe and advertiser review
 
-Active → Maybe holds backup options. On opening a workspace the app moves your rejected listings marked with a separate “so-so” comment or rejection note to Maybe, removing only the marker lines. It preserves other notes, history, appointments and owner refusals. The shared migration checks the revision before saving and retries concurrent changes. Archived one-bedroom listings stay archived.
+Only new listings offer the Maybe action. Active → Maybe holds backup options. On opening a workspace the app moves your rejected listings marked with a separate “so-so” comment or rejection note to Maybe, removing only the marker lines. It preserves other notes, history, appointments and owner refusals. The shared migration checks the revision before saving and retries concurrent changes. Archived one-bedroom listings stay archived.
 
 Closed → Fake records manual flags and existing “fake” markers. On sign-in Flat Radar tries to read the public advertiser profile for these listings. GitHub Pages requests may be blocked by portal access rules. Use the signed-in extension with automatic sharing enabled to collect available profiles from opened listings and search results. The extension also checks email imports for a watched portal. You can paste a profile URL in Details. Unknown names, ambiguous profiles and phone numbers never trigger a match.
 
