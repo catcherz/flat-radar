@@ -202,8 +202,8 @@ const key=untouched.url
 const before=all.filter(x=>matches(x,0)&&matches(x,17)).length
 sub=17;count(before)
 await change(key,x=>x.flag[1]=true);await change(key,x=>x.flag[1]=false)
-await merge([untouched]);count(before-1)
-assert(!isUntouched(all.find(x=>x.url===key)))
+await merge([untouched]);count(before)
+assert(isUntouched(all.find(x=>x.url===key)))
 const secondPhoto='https://static.fotocasa.es/images/anuncio/2026/12/08/123/456.jpg?rule=web_948x542_ar'
 assert(photoURL(secondPhoto))
 assert(!photoURL(secondPhoto.replace('static.fotocasa.es','example.org')))
@@ -340,8 +340,8 @@ portalPage=previousPage
 {
  const sample=fresh(listings[0])
  assert(activityCard(sample).includes('data-action="maybe"'))
- assert(!activityCard({...sample,fit:'yes',reviewed:true}).includes('data-action="maybe"'))
- assert(!activityCard({...sample,manualBidet:true}).includes('data-action="maybe"'))
+ assert(activityCard({...sample,fit:'yes',reviewed:true}).includes('data-action="maybe"'))
+ assert(activityCard({...sample,manualBidet:true}).includes('data-action="maybe"'))
  logEvent(sample,ev('sent',false))
  assert.equal(contactState(sample).title,'Waiting for reply')
  assert(!activityCard(sample).includes('Maybe'))
@@ -364,6 +364,48 @@ portalPage=previousPage
  logEvent(sample,{...ev('reject',false),reason:'Poor condition'})
  assert(activityCard(sample).includes('Poor condition'))
  assert(!activityCard(sample).includes('Maybe'))
+}
+{
+ const kept=all,oldTab=tab,oldSub=sub
+ const english='https://www.fotocasa.es/en/rental/home/castrillon/furnished/191600001/d'
+ const spanish='https://www.fotocasa.es/es/alquiler/vivienda/castrillon/amueblado/191600001/d'
+ const one=fresh({...listings[0],url:spanish,c:-1,town:'Castrillón',seen:'2026-12-10',images:[secondPhoto]})
+ assert.equal(detectTown(english,'Fotocasa'),'Castrillón')
+ assert.equal(rentalKey(canonical(english)),rentalKey(spanish))
+ assert(lookupInput(english+'?from=mail')(one))
+ assert(lookupInput('191600001')(one))
+ one.touched=true;one.manualParking=true;one.manualBidet=true;one.flag[1]=true
+ one.comments=[{text:'Review',time:4}]
+ assert(isUntouched(one)&&canDefer(one))
+ one.flag[3]=true
+ all=[one];tab=0;sub=17
+ $('#q').value=english;$('#city').value='1'
+ render()
+ assert($('#grid').innerHTML.includes('Found in · Archive'))
+ $('#city').value='';$('#q').value=''
+ one.flag[3]=false
+ const two=fresh({...listings[0],url:english.replace('191600001','191600002'),c:-1,town:one.town,images:[secondPhoto.split('?')[0]],seen:'2026-12-12'})
+ all=[one,two]
+ assert.equal(returnSignal(two).prior,one)
+ assert(matches(two,22)&&matches(two,15))
+ assert(!returnSignal(one))
+ assert(!returnSignal({...two,area:two.area+1}))
+ assert(!returnSignal({...two,images:[]}))
+ assert(!returnSignal({...two,url:english}))
+ assert(!returnSignal({...two,dismissedReturn:returnSignal(two).key}))
+ assert(returnPanel({...two,relistedFrom:one.url}).includes('Earlier listing'))
+ const rejection={...ev('reject',false),at:Date.now()-10000,reason:'Listing unavailable'}
+ logEvent(one,rejection)
+ assert(!returnSignal(one))
+ const repeat=fresh({...one,resultAt:rejection.at-1},one)
+ assert(!returnSignal(repeat))
+ const back=fresh({...one,resultAt:Date.now()},one)
+ assert(matches(back,22)&&matches(back,16)&&matches(back,15))
+ assert.equal(firstDay(back),'2026-12-10')
+ assert.equal(back.comments.length,1)
+ back.dismissedReturn=returnSignal(back).key
+ assert(!returnSignal(back))
+ all=kept;tab=oldTab;sub=oldSub
 }
 console.log('PASS')
 })()

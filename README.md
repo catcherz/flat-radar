@@ -44,7 +44,7 @@ When a saved rental is open on Idealista or Fotocasa, the extension can send ava
 
 ## Maybe and advertiser review
 
-Only new listings offer the Maybe action. Active → Maybe holds backup options. On opening a workspace the app moves your rejected listings marked with a separate “so-so” comment or rejection note to Maybe, removing only the marker lines. It preserves other notes, history, appointments and owner refusals. The shared migration checks the revision before saving and retries concurrent changes. Archived one-bedroom listings stay archived.
+Maybe stays available until contact starts or a call or viewing is planned. Editing facts, saving a favourite and adding notes leave uncontacted rentals in New. Active → Maybe holds backup options. On opening a workspace the app moves your rejected listings marked with a separate “so-so” comment or rejection note to Maybe, removing only the marker lines. It preserves other notes, history, appointments and owner refusals. The shared migration checks the revision before saving and retries concurrent changes. Archived one-bedroom listings stay archived.
 
 Closed → Fake records manual flags and existing “fake” markers. On sign-in Flat Radar tries to read the public advertiser profile for these listings. GitHub Pages requests may be blocked by portal access rules. Use the signed-in extension with automatic sharing enabled to collect available profiles from opened listings and search results. The extension also checks email imports for a watched portal. You can paste a profile URL in Details. Unknown names, ambiguous profiles and phone numbers never trigger a match.
 
@@ -62,3 +62,9 @@ Set Bidet to Yes, No or Unknown on a card. In Filters, Bidet shows all three gro
 Added is the first recorded day in Flat Radar. Older records fall back to the earliest available import or rent history date. Last imported is the latest recorded import. Editing a card preserves these dates. The date filters count calendar days in Madrid including today. Default order keeps the activity groups and appointment queues. Choose Date added · Newest first or Date added · Oldest first for a single chronological list.
 
 Select Listing unavailable under Reject if the original listing can no longer be opened.
+
+### Find and compare rentals
+
+Search by a complete portal link or a numeric listing ID to look across all lists and filters. Adding an existing link opens the saved details. English and Spanish Fotocasa URLs with the same ID match even when their slugs differ.
+
+To review → Relisted shows possible returns without changing the original decision. A later observation in search results after a Listing unavailable rejection, or a later import day on a mail listing, can trigger Possibly back online. Dismiss or check the portal before reopening. A different ID on the same portal can trigger Possible relisting when a photo, town, bedroom count and floor area match an earlier rental. Confirm to keep a link to the earlier record. Photos with new URLs can be missed. Portal publication dates are not inferred.

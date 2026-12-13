@@ -202,6 +202,8 @@ article footer [data-action=reject]{color:#a03933}
 .facts .addedDate.today{color:#116b58;font-weight:650}
 .facts .addedDate svg{width:15px;height:15px}
 @media(max-width:455px){.facts .addedDate{margin-left:0;flex-basis:100%}}
+.returnPanel{display:grid;gap:8px;padding:12px;background:#fff3dc;color:#805013;border-radius:12px;overflow-wrap:anywhere}
+.returnPanel summary{cursor:pointer;font-weight:600}.returnPanel small{color:inherit}.returnPanel button{padding:7px 10px;font-size:13px}
 </style>
 <aside>
 <div class="brand"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H3Z"/><circle cx="12" cy="14" r="4"/><path d="m12 14 5-5"/></svg>Flat Radar</div>
@@ -226,7 +228,7 @@ article footer [data-action=reject]{color:#a03933}
 </svg>
 <strong>Asturias</strong><p>2+ bedrooms · Up to €1,000 per month</p></section>
 <div id="filters"><div class="tools">
-<input type="search" id="q" aria-label="Search" placeholder="Search rentals & notes">
+<input type="search" id="q" aria-label="Search" placeholder="Search rentals, URL or ID">
 <select id="city" aria-label="City"><option value="">All cities</option><option value="0">Oviedo</option><option value="1">Gijón</option></select>
 <select aria-label="Activity and suitability" id="statusFilter"><option value="">All statuses</option><option value="1">Saved</option><option value="4">Messaged</option><option value="5">Called</option><option value="2">Contacted</option><option value="6">Suitable</option><option value="8">Unreviewed</option></select>
 <select id="price" aria-label="Rent"></select>
@@ -285,5 +287,5 @@ article footer [data-action=reject]{color:#a03933}
 <p>Open Fotocasa · Most recent, your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
 <div id="searches"></div><p>Import rentals from your search area, up to €1,100 with at least two bedrooms. Rents above €1,000 go to Budget review for review. Matching links keep your notes.</p>
 <textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
-<script src="listings.js?v=6.7.0"></script><script src="parser.js?v=6.7.0"></script><script src="cloud.js?v=6.7.0"></script><script src="app.js?v=6.7.0"></script>
+<script src="listings.js?v=6.8.0"></script><script src="parser.js?v=6.8.0"></script><script src="cloud.js?v=6.8.0"></script><script src="app.js?v=6.8.0"></script>
 </html>

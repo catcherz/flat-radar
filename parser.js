@@ -16,7 +16,7 @@ function detectTown(url,title){
 }
 function rentalKey(url){
  const match=url.match(/^https:\/\/www\.fotocasa\.es\/(?:en\/rental\/home|es\/alquiler\/vivienda)\/([a-z0-9-]+)\/[^/?#]+\/(\d+)\/d$/)
- return match?'fotocasa:'+match[1]+':'+match[2]:url
+ return match?'fotocasa:'+match[2]:url
 }
 const madridClock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'})
 const madridDay=(now=new Date())=>madridClock.format(now)
@@ -68,7 +68,7 @@ function parseListings(root,base=''){
       }
       const t=parts.join(' ').replace(/\s+/g,' ')
       const prices=[...t.matchAll(/(?:€\s*(\d[\d.,]*)|(\d[\d.,]*)\s*€)\s*(?:\/\s*|per\s+)(?:mes|month|mo)\b/gi)]
-      const rooms=t.match(/(\d+)\s*(?:hab(?:s|itaciones)?|rooms?|beds?|bedrooms?|bdrms?|br)\b/i)
+      const rooms=t.match(/(\d+)\+?\s*(?:hab(?:s|itaciones)?|rooms?|beds?|bedrooms?|bdrms?|br)\b/i)
       if(!prices.length||!rooms)continue
       if(foto&&prices.length>1&&box.querySelectorAll('h3').length<=1&&prices.every(m=>m[0]===prices[0][0]))prices.length=1
       if(prices.length>1||/\bventa\b/i.test(title))break
@@ -77,7 +77,7 @@ function parseListings(root,base=''){
       if(!price||price>1100||+rooms[1]<2)break
       const info=classify(t+(foto?' '+u.pathname.split('/').filter(Boolean).at(-3).replaceAll('-',' '):'')),limited=!!info.reasons.length
       const portalPhones=Array.from(box.querySelectorAll('a[href^="tel:"]'),link=>link.getAttribute('href').slice(4).replace(/[ ().-]/g,'')).filter(v=>/^(?:\+34)?[6789]\d{8}$/.test(v))
-      found.set(rentalKey(url),{url,title,...info,images:resultPhotos(box,a,url),advertiser:advertiserFrom(a.closest?.("article")||box,url),portalPhones,town,c:localTowns.slice(0,2).indexOf(town),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),limited,tag:limited?'Check rental terms':'',seen:madridDay()})
+      found.set(rentalKey(url),{url,title,...info,images:resultPhotos(box,a,url),advertiser:advertiserFrom(a.closest?.("article")||box,url),portalPhones,town,c:localTowns.slice(0,2).indexOf(town),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),resultAt:Date.now(),limited,tag:limited?'Check rental terms':'',seen:madridDay()})
       break
     }
   }

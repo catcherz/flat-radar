@@ -1,3 +1,4 @@
+const observed=new Map()
 let scheduled=false, sentGallery=''
 function collect(){
  if(scheduled)return
@@ -18,6 +19,10 @@ function collect(){
    if(!/\/(?:alquiler-viviendas|alquiler\/viviendas|rental\/homes)\//.test(location.pathname))return
    const rows=parseListings(document,location.href)
    if(!rows.length)return
+   for(const row of rows){
+    if(!observed.has(row.url))observed.set(row.url,row.resultAt)
+    row.resultAt=observed.get(row.url)
+   }
    const prior=await chrome.storage.local.get(rows.map(x=>x.url))
    for(const x of rows)x.images=[...new Set([...x.images,...(prior[x.url]?.images||[])].filter(photoURL))].slice(0,8)
    const changed=rows.filter(x=>JSON.stringify(prior[x.url])!==JSON.stringify(x))
