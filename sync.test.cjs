@@ -1,13 +1,23 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict')
 let state={revision:0,rentals:[]}
 const photos=new Map()
+const src='https://static.fotocasa.es/images/ads/removed'
+let archiveReads=0,broken=false
+const file={image:'data:image/png;base64,YQ==',digest:require('node:crypto').createHash('sha256').update('a').digest('hex')}
 async function fetchModel(path,init){
  const url=new URL(path),body=init.body&&JSON.parse(init.body)
  let result
  if(url.pathname.includes('token'))result={access_token:'access',refresh_token:'refresh',expires_in:3600}
  else{
   assert.equal(init.headers.Authorization,'Bearer access')
-  if(url.pathname.endsWith('flat_photos')){
+  if(url.pathname.endsWith('flat_portal_files')){
+   assert.equal(init.method,'GET')
+   if(url.searchParams.has('id')){
+    assert.equal(url.searchParams.get('id'),'eq.456')
+    archiveReads++
+    result=[broken?{...file,digest:'wrong'}:file]
+   }else result=[{id:456,source:src,listing_urls:['demo']}]
+  }else if(url.pathname.endsWith('flat_photos')){
    if(body)photos.set(body.digest,body.image)
    else result=[{image:photos.get(url.searchParams.get('digest').slice(3))}]
   }else if(init.method==='PATCH'){
@@ -20,13 +30,26 @@ async function fetchModel(path,init){
 }
 function device(){
  const nodes={},$=key=>nodes[key]??={value:'',open:false,close(){this.open=false},showModal(){this.open=true}}
- const env={console,crypto,structuredClone,TextEncoder,AbortSignal,URL,fetch:fetchModel,document:{addEventListener(){},querySelector:()=>null},window:{addEventListener(){}},sessionStorage:{getItem(){},setItem(){},removeItem(){}},setInterval(){},$,all:[],tab:0,selected:'',render(){},listings:[{url:'demo',photos:[],comments:[]}],fresh:x=>structuredClone(x),validateBackup:x=>x.rows,validImage:x=>x.startsWith('data:image/')}
+ const env={console,crypto,atob,photoURL:s=>s===src,structuredClone,TextEncoder,AbortSignal,URL,fetch:fetchModel,document:{addEventListener(){},querySelector:()=>null},window:{addEventListener(){}},sessionStorage:{getItem(){},setItem(){},removeItem(){}},setInterval(){},$,all:[],tab:0,selected:'',render(){},listings:[{url:'demo',photos:[],comments:[]}],fresh:x=>structuredClone(x),validateBackup:x=>x.rows,validImage:x=>x.startsWith('data:image/')}
  vm.runInNewContext(fs.readFileSync('cloud.js','utf8')+';this.client=cloud',env)
  return {env,$,async connect(){await env.client.init();$('#login').onclick();await $('#credentials').onsubmit({preventDefault(){}});assert(env.client.active)},write:fn=>env.client.update((map,put)=>{let x=map.get('demo');fn(x);put(x)}),read:()=>$('#syncNow').onclick()}
 }
 ;(async()=>{
  const a=device(),b=device()
  await a.connect();await b.connect()
+ assert.equal(archiveReads,0)
+ const rental={url:'demo',images:[]}
+ assert.equal(a.env.client.archiveLinks(rental)[0],src)
+ assert.equal(a.env.client.isArchived(src),true)
+ assert.equal(await a.env.client.archivedPhoto(src),file.image)
+ assert.equal(await a.env.client.archivedPhoto(src),file.image)
+ assert.equal(archiveReads,1)
+ broken=true
+ assert.equal(await b.env.client.archivedPhoto(src),src)
+ broken=false
+ assert.equal(await b.env.client.archivedPhoto(src),file.image)
+ assert.equal(archiveReads,3)
+ assert.equal(rental.images.length,0)
  await a.write(x=>{x.comments.push('Test');x.photos.push('data:image/png;base64,YQ==')})
  assert.equal(photos.size,1)
  await assert.rejects(b.write(x=>x.comments.push('stale')),/shared collection changed/)
@@ -46,5 +69,5 @@ function device(){
  await b.read()
  assert.equal(b.env.all[0].touched,true)
  assert.equal(b.env.all[0].activity[0].kind,'reply')
- console.log('PASS · two simulated devices, revision conflict, photo round trip')
+ console.log('PASS · two devices, photo round trip, private archive, integrity failure and retry')
 })()

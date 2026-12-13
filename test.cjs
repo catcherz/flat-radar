@@ -180,6 +180,23 @@ const galleryRoot={querySelector:()=>({href:es.url}),querySelectorAll:()=>[{...e
 assert.deepEqual(listingGallery(galleryRoot,en.url),[secondPhoto])
 assert.deepEqual(listingGallery(galleryRoot,en.url.replace('191637395','191637398')),[])
 assert.deepEqual(listingGallery({...galleryRoot,querySelectorAll:()=>[{...elem,tagName:'IMG',alt:'Photo 1 of flat',closest:()=>true}]},en.url),[])
+const sharedSample=all.find(x=>matches(x,0)&&isUntouched(x))
+const link=secondPhoto
+cloud.active=true
+cloud.archiveLinks=r=>r.url===sharedSample.url?[link]:r.images
+cloud.isArchived=v=>v===link
+cloud.archivedPhoto=async v=>'data:image/jpeg;base64,YQ=='
+navigate(0)
+assert($('#grid').innerHTML.includes('data-archived="'+link+'"'))
+assert(isUntouched(sharedSample))
+selected=sharedSample.url
+detail()
+assert($('#remote').innerHTML.includes('1 of 1 saved in shared database'))
+const testImage={isConnected:true,dataset:{archived:link}}
+await loadSaved(testImage)
+assert.equal(testImage.src,'data:image/jpeg;base64,YQ==')
+cloud.active=false
+assert(!photoAttr(link).includes('data-archived'))
 console.log('PASS')
 })()
 `)

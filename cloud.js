@@ -55,6 +55,56 @@ async function readPhotoById(id){
  picturesById.set(id,row.image);idsByData.set(row.image,id)
  return row.image
 }
+// The portal archive is independent of the editable rental JSON and user uploads.
+let archiveIndex=new Map(),archiveByListing=new Map(),archiveChecked=0
+const fileCache=new Map()
+async function loadArchive(){
+ const index=new Map(),byListing=new Map()
+ try{
+  for(let offset=0;;offset+=500){
+   const files=await request('/rest/v1/flat_portal_files?select=id,source,listing_urls&order=id.asc&limit=500&offset='+offset)
+   for(const f of files){
+    if(!Number.isSafeInteger(f.id)||!photoURL(f.source))continue
+    index.set(f.source,f.id)
+    for(const url of f.listing_urls||[]){
+     if(!byListing.has(url))byListing.set(url,[])
+     byListing.get(url).push(f.source)
+    }
+   }
+   if(files.length<500)break
+  }
+  const changed=index.size!==archiveIndex.size
+  archiveIndex=index;archiveByListing=byListing;archiveChecked=Date.now()
+  return changed
+ }catch{
+  // Metadata failure must not block shared comments or manual photos.
+  archiveChecked=Date.now()-90000
+  return false
+ }
+}
+function archiveLinks(x){
+ if(!connected)return x.images
+ const links=[...new Set([...x.images,...(archiveByListing.get(x.url)||[])])]
+ return links.sort((a,b)=>Number(archiveIndex.has(b))-Number(archiveIndex.has(a)))
+}
+function isArchived(src){return connected&&archiveIndex.has(src)}
+async function archivedPhoto(src){
+ const id=archiveIndex.get(src)
+ if(!connected||!id)return src
+ if(fileCache.has(id))return fileCache.get(id)
+ const read=(async()=>{
+  if(auth.expires_at<Date.now()/1000+90)await run(refresh)
+  const [file]=await request('/rest/v1/flat_portal_files?select=image,digest&id=eq.'+id)
+  if(!file||!/^data:image\/(jpeg|png|webp|avif);base64,[A-Za-z0-9+/]+=*$/.test(file.image))throw Error('Missing archived photo')
+  const bytes=Uint8Array.from(atob(file.image.split(',')[1]),c=>c.charCodeAt(0))
+  const digest=await crypto.subtle.digest('SHA-256',bytes)
+  if(Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')!==file.digest)throw Error('Photo integrity check failed')
+  return file.image
+ })()
+ fileCache.set(id,read)
+ if(fileCache.size>70)fileCache.delete(fileCache.keys().next().value)
+ try{return await read}catch{fileCache.delete(id);return src}
+}
 async function getWorkspace(full){
  const rows=await request('/rest/v1/flat_radar?select=revision'+(full?',rentals,idealista_search':''))
  if(rows.length!==1)throw Error('This account has no shared Flat Radar workspace.')
@@ -84,6 +134,8 @@ function draw(){
 }
 async function pull(force=false){
  await refresh()
+ const photosChanged=(force||Date.now()-archiveChecked>120000)?await loadArchive():false
+ if(photosChanged)draw()
  if(!force&&(await getWorkspace(false)).revision===rev){if($('#syncState').className==='error')status('Connected · Check any failed changes');return}
  const data=await getWorkspace(true)
  const rows=await decode(data)
@@ -131,6 +183,7 @@ function forget(){
  $('#areaSearch').hidden=true
  $('#areaSearch').href=''
  picturesById.clear();idsByData.clear()
+ archiveIndex.clear();archiveByListing.clear();fileCache.clear();archiveChecked=0
  try{sessionStorage.removeItem(sessionKey)}catch{}
 }
 async function connect(){
@@ -141,6 +194,7 @@ async function connect(){
   await refresh()
   const data=await getWorkspace(true)
   const rows=await decode(data)
+  await loadArchive()
   connected=true;rev=data.revision;all=rows
   tab=0;sub=0;selected=''
   controls();draw()
@@ -209,5 +263,5 @@ async function init(){
   }
  }catch(e){forget();controls();status('Local only · '+e.message,true)}
 }
-return {init,get active(){return connected},update:(fn,retry=false)=>run(()=>write(fn,retry))}
+return {init,archiveLinks,isArchived,archivedPhoto,get active(){return connected},update:(fn,retry=false)=>run(()=>write(fn,retry))}
 })()

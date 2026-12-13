@@ -289,6 +289,29 @@ function navigate(i,j=0){
  if(tab!==0){$('#price').value='1100';$('#rooms').value='2';$('#limit').checked=false}
  render()
 }
+const photoLinks=x=>cloud.active?cloud.archiveLinks(x):x.images
+function photoAttr(src){
+ return cloud.active&&cloud.isArchived(src)?'data-archived="'+esc(src)+'"':'src="'+esc(src)+'"'
+}
+const lazyCovers=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
+ for(const entry of entries)if(entry.isIntersecting){
+  lazyCovers.unobserve(entry.target)
+  loadSaved(entry.target)
+ }
+},{rootMargin:'350px'})
+async function loadSaved(img){
+ const src=img.dataset.archived
+ if(!src)return
+ const data=await cloud.archivedPhoto(src)
+ if(img.isConnected&&img.dataset.archived===src)img.src=data
+}
+function activateSaved(selector,observer){
+ observer?.disconnect()
+ for(const img of document.querySelectorAll(selector+' img[data-archived]')){
+  if(observer)observer.observe(img)
+  else loadSaved(img)
+ }
+}
 function render(){
  $('#scopeHint').hidden=!(tab===15&&sub===10)
  $('nav').innerHTML=groups.map(i=>'<button data-tab="'+i+'" class="'+(tab===i?'active':'')+'">'+icon(paths[i===15?8:i===16?7:i])+groupTitles[i]+'<span>'+all.filter(x=>matches(x,i)).length+'</span></button>').join('')
@@ -308,11 +331,12 @@ function render(){
  if(sub===12)rows.sort((a,b)=>(a.callback||'9999').localeCompare(b.callback||'9999'))
  $('#count').textContent=rows.length+' '+(rows.length===1?'rental':'rentals')
  function card(x){
+ const cover=x.photos[0]||photoLinks(x)[0]
  const s=source(x)
  const recent=tab===0&&isUntouched(x)
  const button=(i,title,label)=>'<button aria-label="'+title+'" title="'+title+'" aria-pressed="'+!!x.flag[i]+'" class="'+(x.flag[i]?'active':'')+'" data-flag="'+i+'">'+(label||icon(paths[i]))+'</button>'
  return `<article data-url="${esc(x.url)}">
- ${x.photos.length||x.images.length?'<img loading="lazy" referrerpolicy="no-referrer" class="cover" alt="View rental photos" src="'+esc(x.photos[0]||x.images[0])+'">':''}<div class="cardhead"><strong class="price">${x.price?'€'+x.price:'Rent unknown'} <small>/ month</small></strong><div><span class="badge ${s[0].toLowerCase()}">${s}</span>${button(1,x.flag[1]?'Unsave':'Save')}${button(3,x.flag[3]?'Restore':'Archive')}</div></div>
+ ${cover?'<img loading="lazy" referrerpolicy="no-referrer" class="cover" alt="View rental photos" '+photoAttr(cover)+'>':''}<div class="cardhead"><strong class="price">${x.price?'€'+x.price:'Rent unknown'} <small>/ month</small></strong><div><span class="badge ${s[0].toLowerCase()}">${s}</span>${button(1,x.flag[1]?'Unsave':'Save')}${button(3,x.flag[3]?'Restore':'Archive')}</div></div>
  <div><h2>${esc(x.title)}</h2><p>${esc(townOf(x))||'Check city'}${x.zone?' · '+esc(x.zone):''}</p></div>
  <div class="facts">${recent?'<span class="badge i new">NEW</span>':''}<span>${icon('M2 19V6M2 16h20v3M2 12h20v4M5 12V8h6v4')}${x.rooms?x.rooms+(x.rooms===1?' bed':' beds'):'Beds unknown'}</span>
  ${x.area?'<span>'+icon('M3 3h18v18H3zM3 12h8V3M15 15h6')+x.area+' m²</span>':''}
@@ -332,6 +356,7 @@ function render(){
  const filters=['q','city','statusFilter','parking','furniture','source'].filter(k=>$('#'+k).value).length+Number(!!$('#limit').checked)+Number(+$('#rooms').value>2)+Number(+$('#price').value<1100)+Number($('#sort').selectedIndex>0)
  $('#filtersToggle').textContent='Filters & sort'+(filters?' · '+filters:'')
  $('#grid').innerHTML=(tab===0&&!sub?block('New',rows.filter(isUntouched))+block('In progress',rows.filter(x=>!isUntouched(x))):rows.map(card).join(''))||'<div class="empty">'+(sub===17&&!base.some(isUntouched)?'No new rentals match these filters.':'No matching rentals. Try another filter or list.')+'</div>'
+ activateSaved('#grid',lazyCovers)
 }
 for(const [control,panel] of [['#mapsToggle','#areaBar'],['#filtersToggle','#filters']]){
  $(control).onclick=()=>$(control).setAttribute('aria-expanded',String($(panel).classList.toggle('expanded')))
@@ -346,12 +371,21 @@ $('#grid').onchange=e=>change(e.target.closest('article').dataset.url,x=>{
 document.addEventListener('error',e=>{
  const img=e.target
  if(img.tagName!=='IMG')return
+ if(img.dataset.archived&&img.src.startsWith('data:')){
+  img.src=img.dataset.archived
+  return
+ }
  if(img.classList.contains('cover')){
   const x=all.find(r=>r.url===img.closest('article')?.dataset.url)
   if(x){
    const next=Number(img.dataset.attempt||0)+1
-   const url=[...x.photos,...x.images][next]
-   if(url){img.dataset.attempt=String(next);img.src=url;return}
+   const url=[...x.photos,...photoLinks(x)][next]
+   if(url){
+    img.dataset.attempt=String(next)
+    if(cloud.active&&cloud.isArchived(url)){img.dataset.archived=url;loadSaved(img)}
+    else{delete img.dataset.archived;img.src=url}
+    return
+   }
   }
  }
  img.hidden=true
@@ -389,7 +423,12 @@ function detail(){
  $('#summary').innerHTML='<p>'+[esc(townOf(x)),x.price?'€'+x.price+' / month':'',x.rooms?x.rooms+(x.rooms===1?' bedroom':' bedrooms'):''].filter(Boolean).join(' · ')+'</p>'
  if(Array.isArray(x.prices)&&x.prices.length)$('#summary').innerHTML+='<p>Rent history · '+x.prices.map(p=>esc(p.date)+' €'+esc(p.price)).join(' → ')+' → €'+x.price+'</p>'
  $('#validation').innerHTML=needsReview(x)?'<b>'+outside(x)+'</b><p>Outside the main search. Include this rental?</p><div class="row spread"><a target="_blank" rel="noreferrer" href="'+esc(x.url)+'">Check listing ↗</a><button data-decision="no">Not suitable</button><button data-decision="yes">Suitable</button></div>':x.limited?'<b>'+esc(x.reasons.join(' · '))+'</b><p>'+esc(x.terms||x.tag||'Check the original terms.')+'</p><div class="row spread"><a target="_blank" rel="noreferrer" href="'+esc(x.url)+'">Check listing ↗</a>'+(x.reviewed?'Reviewed':'<button data-decision="no">Confirm rejection</button><button data-decision="yes">Suitable</button>')+'</div>':''
- $('#remote').innerHTML=x.images.length?'<div class="row">'+x.images.map((url,i)=>'<img referrerpolicy="no-referrer" data-photo="'+i+'" src="'+esc(url)+'" alt="Portal photo '+(i+1)+'">').join('')+'</div><button id="copyPhotos">Copy portal photos</button>':'<button id="copyPhotos">Look for portal photos</button>'
+ const links=photoLinks(x)
+ const saved=links.filter(link=>cloud.active&&cloud.isArchived(link)).length
+ $('#remote').innerHTML=(links.length?'<div class="row">'+links.map((url,i)=>'<img referrerpolicy="no-referrer" data-photo="'+i+'" '+photoAttr(url)+' alt="Portal photo '+(i+1)+'">').join('')+'</div>':'')+
+  (saved?'<small>'+saved+' of '+links.length+' saved in shared database</small>':'')+
+  (saved&&saved===links.length?'':'<button id="copyPhotos">'+(links.length?'Copy portal photos':'Look for portal photos')+'</button>')
+ activateSaved('#remote')
  $('#numbers').innerHTML=x.phones.map((p,i)=>'<div class="row spread">'+phoneLink(p)+'<button data-index="'+i+'">Remove</button></div>').join('')
  $('#gallery').innerHTML=x.photos.map((v,i)=>'<div><button data-show="'+i+'"><img alt="Photo '+(i+1)+'" src="'+v+'"></button><button data-remove="'+i+'">Remove</button></div>').join('')
  $('#history').innerHTML=x.comments.map((n,i)=>'<section><div class="row spread"><small>'+new Date(n.time).toLocaleString('en-GB')+'</small><button data-index="'+i+'" aria-label="Delete comment">Delete</button></div><p>'+esc(n.text)+'</p></section>').reverse().join('')
@@ -449,7 +488,7 @@ $('#gallery').onclick=e=>{
  }else if(confirm('Remove this photo?'))change(selected,x=>x.photos.splice(+b.dataset.remove,1))
 }
 $('#closePhoto').onclick=()=>$('#viewer').close()
-$('#viewer').onclose=()=>$('#large').removeAttribute('src')
+$('#viewer').onclose=()=>{delete $('#large').dataset.archived;$('#large').removeAttribute('src')}
 $('#add').onclick=()=>{$('#importer [role=status]').textContent='';$('#importer').showModal();$('#importer textarea').focus()}
 $('#close').onclick=()=>$('#importer').close()
 function matching(map,url){
@@ -654,7 +693,13 @@ $('#remote').onclick=async e=>{
  const x=record()
  if(e.target.dataset.photo!==undefined){
   $('#large').hidden=false
-  $('#large').src=x.images[+e.target.dataset.photo]
+  const url=photoLinks(x)[+e.target.dataset.photo]
+  const large=$('#large')
+  large.referrerPolicy='no-referrer'
+  if(cloud.active&&cloud.isArchived(url)){
+   large.dataset.archived=url
+   loadSaved(large)
+  }else large.src=url
   $('#viewer').showModal()
   return
  }
@@ -664,6 +709,7 @@ $('#remote').onclick=async e=>{
  const links=[...new Set([...x.images,...(await portalPage(x.url).catch(()=>({images:[]}))).images])].slice(0,8)
  const copied=[]
  for(const link of links.filter(photoURL)){
+  if(cloud.active&&cloud.isArchived(link))continue
   try{
    const res=await fetch(link,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(5000)})
    if(!res.ok)continue

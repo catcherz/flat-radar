@@ -30,7 +30,7 @@ Before signing in, use Export backup if you want to keep a private JSON copy. Af
 
 Changes save to Supabase while signed in. Sync now refreshes from the server. Automatic checks run every 15 seconds while visible, including the rental details screen. When two devices save concurrently, a stale write is refused. Reapply the last edit after reviewing the updated collection. A failed save does not queue changes offline. The local browser database stays separate. Extension search results are stored locally and can be imported from the extension dashboard.
 
-The site uses a publishable key. Database access is restricted by membership policies on flat_radar and flat_photos through flat_members. Keep privileged keys out of this project. A shared photo is stored separately from rental metadata. Removing its last reference deletes the saved copy. Portal previews still link to their original source.
+The site uses a publishable key. Database access is restricted by membership policies on flat_radar and flat_photos through flat_members. Keep privileged keys out of this project. A shared photo is stored separately from rental metadata. Removing the last reference to a manual upload deletes that upload. The independent flat_portal_files archive keeps portal images for both members. The background import checks up to 50 pending links per 15-minute run, retries failures with backoff and only accepts image files up to 10 MiB. The site reads saved copies on demand and checks their SHA-256 digests. Pending or unavailable photos use the original URL. The archive is private to signed-in members and is separate from local JSON exports. A file must still be available at the time of copying.
 
 ## Optional Chrome extension
 
