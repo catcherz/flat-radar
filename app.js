@@ -51,7 +51,7 @@ function fresh(x,old={}){
  const prices=[...(old.prices||[])]
  if(old.price&&old.price!==x.price&&x.price)prices.push({price:old.price,date:old.seen})
  const phones=(x.portalPhones||[]).filter(validPhone).filter(p=>!old.ignored?.includes(p))
- return enrich({...x,addedAt:old.addedAt||(old.url?undefined:Date.now()),resultAt:Math.max(old.resultAt||0,x.resultAt||0),relistedFrom:old.relistedFrom||x.relistedFrom,dismissedReturn:old.dismissedReturn||x.dismissedReturn,mailImport:old.mailImport||x.mailImport,seen:old.seen>x.seen?old.seen:x.seen,advertiser:advertiser(old)||advertiser(x),fake:old.fake??x.fake,watch:old.watch??x.watch,maybe:old.maybe??x.maybe,trustedProfile:old.trustedProfile??x.trustedProfile,touched:!!(old.touched||x.touched),activity:old.activity||[],todo:!!old.todo,viewing:old.viewing||'',callback:old.callback||'',declined:!!old.declined,legacyCall:old.legacyCall,prices:prices.slice(-30),firstSeen:firstDay(old)||firstDay(x),images:[...(x.images||[]),...(old.images||[])],terms:x.terms??old.terms,
+ return enrich({...x,...mergeDates(old,x),addedAt:old.addedAt||(old.url?undefined:Date.now()),resultAt:Math.max(old.resultAt||0,x.resultAt||0),relistedFrom:old.relistedFrom||x.relistedFrom,dismissedReturn:old.dismissedReturn||x.dismissedReturn,mailImport:old.mailImport||x.mailImport,seen:old.seen>x.seen?old.seen:x.seen,advertiser:advertiser(old)||advertiser(x),fake:old.fake??x.fake,watch:old.watch??x.watch,maybe:old.maybe??x.maybe,trustedProfile:old.trustedProfile??x.trustedProfile,touched:!!(old.touched||x.touched),activity:old.activity||[],todo:!!old.todo,viewing:old.viewing||'',callback:old.callback||'',declined:!!old.declined,legacyCall:old.legacyCall,prices:prices.slice(-30),firstSeen:firstDay(old)||firstDay(x),images:[...(x.images||[]),...(old.images||[])],terms:x.terms??old.terms,
   bidet:old.bidet??x.bidet??'',manualBidet:old.manualBidet??x.manualBidet,
   parking:old.manualParking?old.parking:x.parking||old.parking,manualParking:old.manualParking,
   furniture:old.manualFurniture?old.furniture:x.furniture||old.furniture,manualFurniture:old.manualFurniture,
@@ -254,6 +254,106 @@ $('#advertiserInfo').onclick=e=>{
 function canDefer(x){
  return !hasContact(x)&&!x.maybe&&!x.fake&&!x.flag[3]&&x.fit!=='no'&&x.rooms!==1&&!watchedBy(x)
 }
+function decisionType(x){
+ if(x.declined)return 'declined'
+ if(x.fake)return 'fake'
+ if(x.fit!=='no')return ''
+ const last=timeline(x).filter(e=>['reject','declined','reopen'].includes(e.kind)).at(-1)
+ if(last?.kind==='reject')return 'manual'
+ if(x.limited&&!x.reviewed)return 'auto'
+ return 'legacy'
+}
+function decisionInfo(x){
+ const type=decisionType(x)
+ if(!type)return null
+ const last=timeline(x).filter(e=>['reject','declined','reopen'].includes(e.kind)).at(-1)
+ let label={auto:'Auto-rejected by Flat Radar',manual:'Rejected by us',fake:'Marked fake by us',declined:'They declined',legacy:'Closed · Earlier record'}[type]
+ const tone={auto:'gold',manual:'red',fake:'red',declined:'blue',legacy:'neutral'}[type]
+ const reason=type==='auto'?x.reasons?.join(' · '):type==='fake'?(last?.kind==='reject'&&last.reason?last.reason:'Fake'):type==='legacy'?'':last?.reason
+ const lines=[]
+ if(type==='auto'){
+  const text=[x.terms,x.title,x.tag==='Check rental terms'?'':x.tag].filter(Boolean).join(' ')
+  const quotes=Array.isArray(x.screenEvidence)&&x.screenEvidence.length?x.screenEvidence:evidenceFor(text,x.reasons||[])
+  if(quotes.length)lines.push(...quotes.map(q=>'“'+q+'”'))
+  else lines.push('Original wording unavailable · Check the listing')
+ }else if(type==='legacy')lines.push('Decision source unavailable')
+ else if(last&&last.kind!=='reopen'){
+  lines.push((last.confirmedAuto?'Confirmed after automatic review · ':last.call?'Phone call · ':'')+stamp(last.at))
+  if(last.note)lines.push(last.note)
+ }
+ return {type,label,tone,reason:reason||'Reason not recorded',lines}
+}
+function decisionBox(x,detail=false){
+ const d=decisionInfo(x)
+ if(!d)return ''
+ const button=(act,label)=>'<button type="button" data-action="'+act+'">'+label+'</button>'
+ const controls=d.type==='auto'?'<div class="row">'+button('keepActive','Keep active')+button('confirmAuto','Confirm rejection')+'</div>':''
+ return '<div class="decisionBox '+d.tone+'"><strong>'+esc(d.label)+'</strong><b>'+esc(d.reason)+'</b>'+d.lines.map(line=>'<p>'+esc(line)+'</p>').join('')+controls+'</div>'
+}
+function reviewAuto(x,action,at,id){
+ if(decisionType(x)!=='auto')return
+ if(action==='keepActive')setFit(x,'yes')
+ else if(action==='confirmAuto')logEvent(x,{kind:'reject',reason:x.reasons?.join(' · ')||'Restricted rental period',confirmedAuto:true,call:false,at,id})
+}
+function updateReview(url,action){
+ const at=Date.now(),id=crypto.randomUUID()
+ return change(url,x=>reviewAuto(x,action,at,id))
+}
+function cardNote(x){
+ const latest=x.comments.at(-1)
+ if(!latest)return ''
+ return '<button class="commentPreview" data-comments><span>'+icon(paths[2])+' Comments · '+x.comments.length+'<small>'+stamp(latest.time)+'</small></span><span class="noteText">'+esc(latest.text)+'</span></button>'
+}
+function originLabel(x){
+ const dates=mergeDates(x)
+ const k=dateFields.find(field=>dates[field])
+ const title={publishedDay:'Published',createdDay:'Created',alertDay:'Email alert'}[k]
+ const label=k?title+' '+dateText(dates[k],dates[k].slice(0,4)!==madridDay().slice(0,4)):x.mailImport?'Via email':'Publication date unknown'
+ return '<span class="portalDate">'+esc(label)+'</span>'
+}
+function datePanel(x){
+ const dates=mergeDates(x)
+ const row=(name,value)=>'<dt>'+esc(name)+'</dt><dd>'+dateText(value)+'</dd>'
+ return '<dl class="listingDates">'+row('Published on '+source(x),dates.publishedDay)+
+ (dates.createdDay&&dates.createdDay!==dates.publishedDay?row('Created on '+source(x),dates.createdDay):'')+
+ (dates.alertDay?row('Email alert received',dates.alertDay):'')+
+ row('Added to Flat Radar',firstDay(x))+row('Last imported',x.seen)+'</dl>'
+}
+function dateKey(x){return (source(x)==='Idealista'?'i':'f')+listingId(x.url)}
+function dateUpdates(rows,batch){
+ const changes=[]
+ for(const x of rows){
+  const incoming=batch[dateKey(x)]
+  if(!incoming)continue
+  const dates=mergeDates(x,incoming)
+  if(Object.keys(dates).some(k=>dates[k]!==x[k]))changes.push({...x,...dates})
+ }
+ return changes
+}
+function parseDateBatch(value){
+ if(!value||value.length>24000)return {}
+ const out={}
+ for(const entry of value.split('.')){
+  const [key,...parts]=entry.split('_')
+  if(!/^[if]\d{6,12}$/.test(key)||parts.length!==3)continue
+  const dates={}
+  parts.forEach((v,i)=>{
+   if(!/^\d{8}$/.test(v))return
+   const day=originDay(v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6))
+   if(day)dates[dateFields[i]]=day
+  })
+  out[key]=dates
+ }
+ return out
+}
+async function requestDates(value){
+ const batch=parseDateBatch(value)
+ const rows=dateUpdates(all,batch)
+ if(!rows.length){alert('No matching dates to add. Check that you are in the correct shared workspace.');return}
+ if(!confirm('Add portal and email dates to '+rows.length+' saved listings? No listings, comments or decisions will be replaced.'))return
+ await cloud.update((map,put)=>dateUpdates([...map.values()],batch).forEach(put),true)
+ alert('Dates saved to the shared workspace.')
+}
 function contactState(x){
  const events=timeline(x),last=events.at(-1),calls=attempts(x),call=calls.at(-1)
  const message=events.filter(e=>['sent','reply'].includes(e.kind)).at(-1)
@@ -352,6 +452,12 @@ function revealRental(x){
 }
 function openRequested(){
  const params=new URLSearchParams(location.hash.slice(1))
+ if(params.has('dates')){
+  if(!cloud.active){if(!$('#auth').open)$('#login').click();return}
+  history.replaceState(null,'',location.pathname+location.search)
+  requestDates(params.get('dates')).catch(fail)
+  return
+ }
  if(!params.has('listing'))return
  let url
  try{url=canonical(params.get('listing'))}catch{return}
@@ -379,7 +485,7 @@ function activityCard(x){
  const call=action('call','Log call',x.todo)
  const queue=action('queue',x.todo?'Remove from call list':'Need to call')
  let buttons,more=''
- if(closed)buttons=action('reopen','Reopen',true)
+ if(closed)buttons=decisionType(x)==='auto'?'':action('reopen','Reopen',true)
  else if(x.viewing){
   buttons=action('visit','Manage viewing',true)+action('ics','Add to calendar')
   more=action('update','Log message')+call
@@ -390,9 +496,9 @@ function activityCard(x){
  }
  const archive=x.flag[3]?'Restore':'Archive'
  return '<div class="next">'+decisionPanel(x)+returnPanel(x)+
- '<div class="contactState '+state.style+'">'+icon(state.symbol)+'<div><b>'+esc(state.title)+'</b>'+state.lines.map(t=>'<small>'+esc(t)+'</small>').join('')+'</div></div>'+
- '<div class="contactActions">'+buttons+'</div></div>'+
- '<footer><button data-detail>Details · '+x.comments.length+'</button>'+
+ (closed?decisionBox(x):'<div class="contactState '+state.style+'">'+icon(state.symbol)+'<div><b>'+esc(state.title)+'</b>'+state.lines.map(t=>'<small>'+esc(t)+'</small>').join('')+'</div></div>')+
+ (buttons?'<div class="contactActions">'+buttons+'</div>':'')+'</div>'+
+ '<footer><button data-detail>Details ↗</button><button data-add-comment>＋ Add comment</button>'+
  '<details class="moreActions"><summary>More</summary><div>'+more+'<button data-flag="3">'+archive+'</button></div></details>'+
  (closed?'':action('reject','Reject'))+'</footer>'
 }
@@ -498,7 +604,7 @@ function sectionOf(x){
 }
 const groups=[0,15,13,16,3]
 const groupTitles={0:'Active',15:'To review',13:'Viewings',16:'Closed',3:'Archive'}
-const views={0:[[17,'New'],[2,'In touch'],[12,'Need to call'],[19,'Maybe']],15:[[10,'Budget'],[9,'Rental terms'],[18,'Check city'],[20,'Flagged advertisers'],[22,'Relisted']],13:[],16:[[14,'They declined'],[7,'Not suitable'],[21,'Fake']],3:[[11,'Previous 1-bed']]}
+const views={0:[[17,'New'],[2,'In touch'],[12,'Need to call'],[19,'Maybe']],15:[[10,'Budget'],[9,'Rental terms'],[18,'Check city'],[20,'Flagged advertisers'],[22,'Relisted']],13:[],16:[[23,'Auto-rejected'],[24,'Rejected by us'],[14,'They declined'],[21,'Fake'],[25,'Earlier records']],3:[[11,'Previous 1-bed']]}
 let sub=0
 function inGroup(x,i){
  if(i===15&&returnSignal(x))return true
@@ -513,6 +619,7 @@ function matches(x,i){
  if(i===19)return !!x.maybe
  if(i===22)return !!returnSignal(x)
  if(i===20)return !!watchedBy(x)
+ if(i>=23&&i<=25)return decisionType(x)===['auto','manual','legacy'][i-23]
  if(i===21)return !!x.fake
  if(i===17)return isUntouched(x)
  if(i===18)return !townOf(x)
@@ -563,7 +670,7 @@ function addedLabel(x,today){
  const day=firstDay(x)
  const age=dayNumber(today)-dayNumber(day)
  const label=!day?'Date unknown':age===0?'Added today':age===1?'Added yesterday':'Added '+dateText(day,day.slice(0,4)!==today.slice(0,4))
- return '<span class="addedDate'+(age===0?' today':'')+'" title="Added to Flat Radar · '+dateText(day)+'">'+icon(calendarPath)+(day?'<time datetime="'+day+'">'+label+'</time>':label)+'</span>'
+ return '<span class="addedDate'+(age===0?' today':'')+'" title="Added to Flat Radar · '+dateText(day)+'">'+(day?'<time datetime="'+day+'">'+label+'</time>':label)+'</span>'
 }
 let renderedDay=''
 function checkMidnight(){
@@ -605,12 +712,13 @@ function render(){
  <div><h2>${esc(x.title)}</h2><p>${esc(townOf(x))||'Check city'}${x.zone?' · '+esc(x.zone):''}</p></div>
  <div class="facts">${cover?'':badge}<span>${icon('M2 19V6M2 16h20v3M2 12h20v4M5 12V8h6v4')}${x.rooms?x.rooms+(x.roomsMinimum?'+':'')+(x.rooms===1?' bed':' beds'):'Beds unknown'}</span>
  ${x.area?'<span>'+icon('M3 3h18v18H3zM3 12h8V3M15 15h6')+x.area+' m²</span>':''}
- ${addedLabel(x,today)}
- ${x.tag?'<span class="tag '+(x.limited?'warn':'')+'">'+esc(x.tag)+'</span>':''}</div>
- ${x.phones.length||x.comments.length?'<div class="quick">'+(x.phones.length?phoneLink(x.phones[0]):'')+(x.comments.length?'<span>'+esc(x.comments.at(-1).text.slice(0,90))+'</span>':'')+'</div>':''}
+
+ ${x.tag&&x.tag!=='Check rental terms'?'<span class="tag '+(x.limited?'warn':'')+'">'+esc(x.tag)+'</span>':''}</div>
+ <div class="datePair">${icon(calendarPath)}${originLabel(x)}${addedLabel(x,today)}</div>
+ ${x.phones.length?'<div class="quick">'+phoneLink(x.phones[0])+'</div>':''}
+ ${cardNote(x)}
  ${x.prices?.length?'<small>Previous rent · €'+esc(x.prices.at(-1).price)+'</small>':''}
  <div class="amenities">${Object.keys(fields).map(k=>'<label>'+fieldLabel(k)+'<select data-field="'+k+'">'+options(k,x[k])+'</select></label>').join('')}</div>
- ${x.limited&&!x.reviewed?'<div class="row spread review"><span>Auto · '+esc(x.reasons.join(' · '))+'</span><button data-validate>Validate</button></div>':''}
  ${lookup?'<small>Found in · '+groupTitles[sectionOf(x)]+'</small>':''}
  ${activityCard(x)}</article>`
  }
@@ -666,6 +774,7 @@ $('#grid').onclick=e=>{
  if(!b)return
  const url=b.closest('article').dataset.url,i=b.dataset.flag
  const action=b.dataset.action
+ if(['keepActive','confirmAuto'].includes(action))return updateReview(url,action)
  if(action==='previous'){
   const x=all.find(r=>r.url===url)
   const prior=returnSignal(x)?.prior||all.find(y=>y.url===x.relistedFrom)
@@ -710,6 +819,14 @@ $('#grid').onclick=e=>{
  detail()
  $('#detail').showModal()
  $('#detail').scrollTop=0
+ if(b.hasAttribute('data-comments')||b.hasAttribute('data-add-comment')){
+  $('#commentTitle').scrollIntoView({block:'start'})
+  if(b.hasAttribute('data-add-comment'))$('#comment').focus()
+ }
+}
+$('#decisionInfo').onclick=e=>{
+ const action=e.target.dataset.action
+ if(['keepActive','confirmAuto'].includes(action))return updateReview(selected,action)
 }
 document.querySelectorAll('.tools select,.tools input,#limit,#sort').forEach(el=>el.oninput=render)
 const phoneLink=p=>'<a href="tel:'+p+'">'+p+'</a>'
@@ -723,9 +840,11 @@ function detail(){
  $('#activity').innerHTML=historyBlock(x)
  $('#summary').innerHTML='<p>'+[esc(townOf(x)),x.price?'€'+x.price+' / month':'',x.rooms?x.rooms+(x.roomsMinimum?'+':'')+(x.rooms===1?' bedroom':' bedrooms'):''].filter(Boolean).join(' · ')+'</p>'
  $('#summary').innerHTML+='<p>'+source(x)+' #'+esc(listingId(x.url))+' · '+groupTitles[sectionOf(x)]+'</p>'
- $('#summary').innerHTML+='<p>Added to Flat Radar · '+dateText(firstDay(x))+'<br>Last imported · '+dateText(x.seen)+'</p>'
+ $('#summary').innerHTML+=datePanel(x)
+ $('#decisionInfo').innerHTML=decisionBox(x,true)
+ $('#commentTitle').textContent='Comments · '+x.comments.length
  if(Array.isArray(x.prices)&&x.prices.length)$('#summary').innerHTML+='<p>Rent history · '+x.prices.map(p=>esc(p.date)+' €'+esc(p.price)).join(' → ')+' → €'+x.price+'</p>'
- $('#validation').innerHTML=needsReview(x)?'<b>'+outside(x)+'</b><p>Outside the main search. Include this rental?</p><div class="row spread"><a target="_blank" rel="noreferrer" href="'+esc(x.url)+'">Check listing ↗</a><button data-decision="no">Not suitable</button><button data-decision="yes">Suitable</button></div>':x.limited?'<b>'+esc(x.reasons.join(' · '))+'</b><p>'+esc(x.terms||x.tag||'Check the original terms.')+'</p><div class="row spread"><a target="_blank" rel="noreferrer" href="'+esc(x.url)+'">Check listing ↗</a>'+(x.reviewed?'Reviewed':'<button data-decision="no">Confirm rejection</button><button data-decision="yes">Suitable</button>')+'</div>':''
+ $('#validation').innerHTML=needsReview(x)?'<b>'+outside(x)+'</b><p>Outside the main search. Include this rental?</p><div class="row spread"><a target="_blank" rel="noreferrer" href="'+esc(x.url)+'">Check listing ↗</a><button data-decision="no">Not suitable</button><button data-decision="yes">Suitable</button></div>':''
  const links=photoLinks(x)
  const saved=links.filter(link=>cloud.active&&cloud.isArchived(link)).length
  $('#remote').innerHTML=(links.length?'<div class="row">'+links.map((url,i)=>'<img referrerpolicy="no-referrer" data-photo="'+i+'" '+photoAttr(url)+' alt="Portal photo '+(i+1)+'">').join('')+'</div>':'')+
@@ -802,7 +921,8 @@ function addMissingPictures(map,put,x){
  if(!old)return false
  const images=[...new Set([...(old.images||[]),...(x.images||[])].filter(photoURL))].slice(0,8)
  const profile=advertiser(old)||advertiser(x)
- if(images.length>(old.images||[]).length||profile&&!advertiser(old))put({...old,images,...(profile?{advertiser:profile}:{})})
+ const dates=mergeDates(old,x)
+ if(Object.keys(dates).some(k=>dates[k]!==old[k])||images.length>(old.images||[]).length||profile&&!advertiser(old))put({...old,...dates,images,...(profile?{advertiser:profile}:{})})
  return true
 }
 function upsert(map,put,x){
@@ -840,7 +960,7 @@ function validateBackup(data){
 }
 function mergeShared(current,incoming){
  if(!current)return incoming
- const x=structuredClone(current)
+ const x={...structuredClone(current),...mergeDates(current,incoming)}
  x.resultAt=Math.max(x.resultAt||0,incoming.resultAt||0)
  if(!x.relistedFrom&&incoming.relistedFrom)x.relistedFrom=incoming.relistedFrom
  if(!x.dismissedReturn&&incoming.dismissedReturn)x.dismissedReturn=incoming.dismissedReturn
@@ -903,7 +1023,7 @@ async function start(){
  if(extension)$('#autoCollect').addEventListener('change',()=>findFakeProfiles().catch(fail))
  if(extension)chrome.runtime.onMessage.addListener((msg,sender)=>{
   if(sender.id!==chrome.runtime.id||msg?.type!=='rental-gallery'||!msg.url||msg.url!==detailURL(sender.url)||!validURL(msg.url)||!Array.isArray(msg.images))return
-  const x={url:msg.url,images:msg.images.slice(0,8).filter(photoURL),advertiser:msg.advertiser}
+  const x={url:msg.url,images:msg.images.slice(0,8).filter(photoURL),...mergeDates(msg.dates),advertiser:msg.advertiser}
   if((!x.images.length&&!advertiser(x))||!matching(new Map(all.map(r=>[r.url,r])),x.url))return
   const save=(map,put)=>addMissingPictures(map,put,x)
   if(cloud.active){if($('#autoCollect').checked)cloud.update(save,true).catch(fail)}
@@ -949,7 +1069,7 @@ async function portalPage(url){
  template.innerHTML=await res.text()
  const root=template.content
  const terms=root.querySelector('meta[name="description"]')?.content||''
- return {advertiser:advertiserFrom(root,url),images:pictures(root),terms,title:root.querySelector('h1')?.textContent.trim().slice(0,160)}
+ return {...portalDates(root).get(rentalKey(url)),advertiser:advertiserFrom(root,url),images:pictures(root),terms,title:root.querySelector('h1')?.textContent.trim().slice(0,160)}
 }
 function openLink(x){
  $('#linkForm').reset()
@@ -993,9 +1113,10 @@ $('#linkForm').onsubmit=async e=>{
   const manual=$('#town').value.trim()
   const town=localTowns.find(t=>manual&&townKey(t)===townKey(manual))||manual||detectTown(url,title)
   const c=cities.indexOf(town)
-  const row={...prior,touched:true,url,title,advertiser:page.advertiser,c,town,manualTown:!!manual,editTown:true,terms,images:page.images||[],price:+$('#cost').value,rooms:+$('#beds').value,roomsMinimum:!!$('#beds').dataset.minimum,area:+$('#size').value,seen:prior?.seen||madridDay(),...classify(terms+' '+title)}
+  const row={...prior,...mergeDates(page),touched:true,url,title,advertiser:page.advertiser,c,town,manualTown:!!manual,editTown:true,terms,images:page.images||[],price:+$('#cost').value,rooms:+$('#beds').value,roomsMinimum:!!$('#beds').dataset.minimum,area:+$('#size').value,seen:prior?.seen||madridDay(),...classify(terms+' '+title)}
   if(prior?.limited&&!row.reasons.length)row.reasons=prior.reasons.filter(r=>r!=='Student rental')
   row.limited=!!row.reasons.length
+  if(prior)delete row.screenEvidence
   if(!row.limited&&row.tag==='Check rental terms')row.tag=''
   if(!row.parking)delete row.parking
   if(!row.furniture)delete row.furniture

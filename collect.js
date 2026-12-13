@@ -9,10 +9,11 @@ function collect(){
    if(url){
     const images=listingGallery(document,url)
     const advertiser=advertiserFrom(document,url)
-    const key=JSON.stringify([url,images,advertiser])
-    if((images.length||advertiser)&&key!==sentGallery){
+    const dates=portalDates(document).get(rentalKey(url))
+    const key=JSON.stringify([url,images,advertiser,dates])
+    if((images.length||advertiser||dates)&&key!==sentGallery){
      sentGallery=key
-     try{await chrome.runtime.sendMessage({type:'rental-gallery',url,images,advertiser})}catch{sentGallery=''}
+     try{await chrome.runtime.sendMessage({type:'rental-gallery',url,images,advertiser,dates})}catch{sentGallery=''}
     }
     return
    }

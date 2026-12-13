@@ -70,3 +70,9 @@ Search by a complete portal link or a numeric listing ID to look across all list
 To review → Relisted shows possible returns without changing the original decision. A later observation in search results after a Listing unavailable rejection, or a later import day on a mail listing, can trigger Possibly back online. Dismiss or check the portal before reopening. A different ID on the same portal can trigger Possible relisting when a photo, town, bedroom count and floor area match an earlier rental. Confirm to keep a link to the earlier record. Photos with new URLs can be missed. Portal publication dates are not inferred.
 
 A description that merely mentions students alongside other potential tenants does not justify an automatic rejection. On sync the app removes unsupported legacy Student rental flags while preserving explicit decisions and independent rental restrictions.
+
+## Review and dates
+
+Closed separates automatic decisions, manual rejections and landlord responses. Check the original wording where available and select Keep active or Confirm rejection. Older decisions without enough history are labelled separately. The comment preview opens the conversation.
+
+Published uses portal metadata matched by listing ID. Created and Email alert identify alternative dates when publication is unknown. First added and last imported remain independent. A private date import link previews the number of matching changes before saving to the signed-in workspace. Keep personal import files outside the public repository.

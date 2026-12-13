@@ -204,6 +204,32 @@ article footer [data-action=reject]{color:#a03933}
 @media(max-width:455px){.facts .addedDate{margin-left:0;flex-basis:100%}}
 .returnPanel{display:grid;gap:8px;padding:12px;background:#fff3dc;color:#805013;border-radius:12px;overflow-wrap:anywhere}
 .returnPanel summary{cursor:pointer;font-weight:600}.returnPanel small{color:inherit}.returnPanel button{padding:7px 10px;font-size:13px}
+.decisionBox{padding:14px;display:grid;gap:6px;border-radius:12px;overflow-wrap:anywhere;line-height:1.42}
+.decisionBox strong{font-size:12px;letter-spacing:.65px;text-transform:uppercase}
+.decisionBox b{font-size:16px}
+.decisionBox p{color:inherit;font-size:14px;white-space:pre-line}
+.decisionBox.gold{background:#fff3dc;color:#805013}
+.decisionBox.red{background:#ffefeb;color:#923a32}
+.decisionBox.blue{background:#e8f0fd;color:#295590}
+.decisionBox.neutral{background:#eff4f3;color:#4f6864}
+.decisionBox .row{flex-wrap:wrap;margin-top:5px}
+.decisionBox button{font-size:13px;padding:8px 10px}
+.commentPreview,#history section{display:block;width:100%;padding:12px 14px;background:#f0edff;color:#392c71;border:0;border-left:4px solid #8271cd;text-align:left;font-weight:450;overflow-wrap:anywhere;border-radius:10px}
+.commentPreview>span:first-child{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:650;flex-wrap:wrap;margin-bottom:6px}
+.commentPreview small,#history small{margin-left:auto;color:#655895;font-size:12px;font-weight:450}
+.commentPreview:hover{background:#e8e4ff}
+.noteText{white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#history section{margin:8px 0}
+#history small{margin:0}#history p{color:inherit}
+#history button{padding:5px 9px;min-height:32px;font-size:12px}
+#commentForm button{width:100%}
+#decisionInfo:not(:empty){margin:12px 0}
+.listingDates{display:grid;grid-template-columns:1fr auto;gap:7px 10px;border-radius:12px;background:#f3f7f6;font-size:14px;padding:13px}
+.listingDates dt{color:#587071}.listingDates dd{margin:0;font-weight:600}
+.datePair{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:#577270}
+.datePair .portalDate{font-weight:600;color:#264c4b}
+.datePair .addedDate{margin:0;flex-basis:auto}.datePair .addedDate:before{content:'·';margin-right:5px}
+.datePair svg{flex:none}
 </style>
 <aside>
 <div class="brand"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H3Z"/><circle cx="12" cy="14" r="4"/><path d="m12 14 5-5"/></svg>Flat Radar</div>
@@ -270,22 +296,22 @@ article footer [data-action=reject]{color:#a03933}
 </form></dialog>
 <dialog id="detail" aria-labelledby="name">
 <div class="row spread"><h2 id="name"></h2><button id="done" aria-label="Close">✕</button></div>
-<div id="summary"></div><button id="editLink">Edit listing</button><div id="validation"></div>
+<div id="summary"></div><button id="editLink">Edit listing</button><div id="decisionInfo"></div><div id="validation"></div>
 <label id="fitWrap">Suitability<select id="fitDetail"><option value="">Unreviewed</option><option value="maybe">Maybe</option><option value="yes">Suitable</option><option value="no">Not suitable</option></select></label>
+<h3 id="commentTitle">Comments</h3>
+<form id="commentForm"><textarea id="comment" rows="3" placeholder="Add a comment…" maxlength="5000" required></textarea><button class="primary">Add comment</button></form>
+<div id="feedback" role="alert"></div><div id="history"></div>
 <div id="advertiserInfo"></div><div id="activity"></div>
 <h3>Phone numbers</h3><div id="numbers"></div>
 <form id="phoneForm" class="row"><input id="phone" type="tel" placeholder="+34 …" aria-label="Phone number" maxlength="30" required><button>Add number</button></form>
 <div class="row spread"><h3>Photos</h3><button id="upload">＋ Add photos</button></div>
 <input type="file" id="photos" accept="image/jpeg,image/png,image/webp" multiple hidden>
 <div id="gallery"></div><div id="remote"></div><div id="photoState" role="status"></div><small>JPEG, PNG or WebP · Up to 10 MB per photo</small>
-<h3>Comments</h3>
-<form id="commentForm"><textarea id="comment" rows="3" placeholder="Add a comment…" maxlength="5000" required></textarea><button class="primary">Add comment</button></form>
-<div id="feedback" role="alert"></div><div id="history"></div>
 </dialog>
 <dialog id="viewer"><button id="closePhoto">Close</button><img id="large" alt="Rental photo"></dialog>
 <dialog id="importer"><div class="row spread"><h2>Import listings</h2><button id="close" aria-label="Close">✕</button></div>
 <p>Open Fotocasa · Most recent, your saved Idealista search or a city search, select all (⌘A or Ctrl+A), copy and paste the results here with links.</p>
 <div id="searches"></div><p>Import rentals from your search area, up to €1,100 with at least two bedrooms. Rents above €1,000 go to Budget review for review. Matching links keep your notes.</p>
 <textarea rows="3" placeholder="Paste results here"></textarea><p role="status"></p></dialog>
-<script src="listings.js?v=6.8.1"></script><script src="parser.js?v=6.8.1"></script><script src="cloud.js?v=6.8.1"></script><script src="app.js?v=6.8.1"></script>
+<script src="listings.js?v=6.9.0"></script><script src="parser.js?v=6.9.0"></script><script src="cloud.js?v=6.9.0"></script><script src="app.js?v=6.9.0"></script>
 </html>

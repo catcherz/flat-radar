@@ -45,8 +45,59 @@ function orderAdded(a,b,oldest=false){
  if(!left||!right)return Number(!left)-Number(!right)
  return oldest?left.localeCompare(right):right.localeCompare(left)
 }
+const dateFields=['publishedDay','createdDay','alertDay']
+function originDay(value){
+ const day=typeof value==='string'?value.slice(0,10):''
+ return Number.isFinite(dayNumber(day))&&day>='1990-01-01'&&day<=madridDay()?day:''
+}
+function mergeDates(a,b){
+ const dates={}
+ for(const k of dateFields){
+  const values=[originDay(a?.[k]),originDay(b?.[k])].filter(Boolean).sort()
+  if(values.length)dates[k]=k==='publishedDay'?values.at(-1):values[0]
+ }
+ return dates
+}
+function portalDates(root){
+ const dates=new Map()
+ const put=(key,o)=>{
+  const d=mergeDates(dates.get(key),o)
+  if(Object.keys(d).length)dates.set(key,d)
+ }
+ const script=root.querySelector?.('script#__initial_props__')
+ if(script?.textContent)try{
+  const data=JSON.parse(script.textContent)
+  const items=data.initialSearch?.result?.resultsV2?.items||[]
+  for(const item of [data.realEstateAdDetailEntityV2,...items]){
+   if(!/^\d+$/.test(item?.propertyId))continue
+   put('fotocasa:'+item.propertyId,{publishedDay:item.publicationDate,createdDay:item.creationDate})
+  }
+ }catch{}
+ for(const script of root.querySelectorAll('script[type="application/ld+json"]')){
+  if(!script.textContent)continue
+  try{
+   const data=JSON.parse(script.textContent)
+   for(const node of Array.isArray(data)?data:(data['@graph']||[data])){
+    const url=detailURL(node?.url||node?.['@id'])
+    if(url&&/^(RealEstateListing|Apartment|House|Offer|Product|WebPage)$/.test(node['@type']))put(rentalKey(url),{publishedDay:node.datePublished||node.datePosted,createdDay:node.dateCreated})
+   }
+  }catch{}
+ }
+ return dates
+}
+function evidenceFor(text,reasons){
+ const result=[]
+ const rule={'MIR':/\bmir\b/i,'Student rental':/estudiante|student|curso|academic year/i,'Short-term rental':/temporada|temporal|vacacional|seasonal|short.term|temporary|corta |por dias|por semanas|septiembre a junio/i}
+ for(const reason of reasons){
+  const match=rule[reason]?.exec(text)
+  if(!match)continue
+  const phrase=text.slice(Math.max(0,match.index-45),match.index+70).trim()
+  if(!result.includes(phrase))result.push(phrase)
+ }
+ return result
+}
 function parseListings(root,base=''){
-  const found=new Map()
+  const found=new Map(),dates=portalDates(root)
   for(const a of root.querySelectorAll('a[href]')){
     let u
     try{u=new URL(a.getAttribute('href'),base||(/^\/(?:en\/rental|es\/alquiler)\//.test(a.getAttribute('href'))?'https://www.fotocasa.es/':'https://www.idealista.com/'))}catch{continue}
@@ -77,7 +128,7 @@ function parseListings(root,base=''){
       if(!price||price>1100||+rooms[1]<2)break
       const info=classify(t+(foto?' '+u.pathname.split('/').filter(Boolean).at(-3).replaceAll('-',' '):'')),limited=!!info.reasons.length
       const portalPhones=Array.from(box.querySelectorAll('a[href^="tel:"]'),link=>link.getAttribute('href').slice(4).replace(/[ ().-]/g,'')).filter(v=>/^(?:\+34)?[6789]\d{8}$/.test(v))
-      found.set(rentalKey(url),{url,title,...info,images:resultPhotos(box,a,url),advertiser:advertiserFrom(a.closest?.("article")||box,url),portalPhones,town,c:localTowns.slice(0,2).indexOf(town),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),resultAt:Date.now(),limited,tag:limited?'Check rental terms':'',seen:madridDay()})
+      found.set(rentalKey(url),{url,title,...info,...dates.get(rentalKey(url)),screenEvidence:evidenceFor(t,info.reasons),images:resultPhotos(box,a,url),advertiser:advertiserFrom(a.closest?.("article")||box,url),portalPhones,town,c:localTowns.slice(0,2).indexOf(town),rooms:+rooms[1],price,area:+(t.match(/(\d+)\s*m²/)?.[1]||0),resultAt:Date.now(),limited,tag:limited?'Check rental terms':'',seen:madridDay()})
       break
     }
   }
